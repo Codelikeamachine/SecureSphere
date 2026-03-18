@@ -8,12 +8,12 @@ RUN apk add --no-cache maven curl bash
 WORKDIR /app
 
 # Copy project files
-COPY pom.xml .
-COPY mvnw .
+COPY ../pom.xml .
+COPY ../mvnw .
 COPY mvnw.cmd .
-COPY .mvn .mvn
-COPY src ./src
-COPY frontend ./frontend
+COPY ../.mvn .mvn
+COPY ../src ./src
+COPY ../frontend ./frontend
 
 # Build with Maven (includes frontend build via frontend-maven-plugin)
 RUN mvn clean package -DskipTests

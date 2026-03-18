@@ -23,7 +23,7 @@ services:
 
   # Vulnerability Tracker Application
   app:
-    build: .
+    build: ..
     container_name: vultracker-app
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vulnerability_tracker
