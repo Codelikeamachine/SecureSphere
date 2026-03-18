@@ -1,24 +1,20 @@
 import React, { useState } from 'react';
-// @ts-ignore
 import {
   Modal,
   Table,
   Checkbox,
   Button,
   Tag,
-  Space,
   Empty,
   Spin,
   Alert,
   Progress,
-  Tooltip,
   Collapse,
   Badge,
 } from 'antd';
 // @ts-ignore
 import {
   CheckOutlined,
-  CloseOutlined,
   InfoCircleOutlined,
 } from '@ant-design/icons';
 import { CVSSScore } from './CVSSScore';
@@ -53,28 +49,11 @@ interface PomScanModalProps {
   onAddSelected: () => Promise<void>;
   onClose: () => void;
 }
-
-const getSeverityColor = (severity?: string) => {
-  switch (severity?.toLowerCase()) {
-    case 'critical':
-      return 'red';
-    case 'high':
-      return 'volcano';
-    case 'medium':
-      return 'gold';
-    case 'low':
-      return 'green';
-    default:
-      return 'default';
-  }
-};
-
 export const PomScanModal: React.FC<PomScanModalProps> = ({
   visible,
   loading,
   scanResults,
-  selectedCount,
-  onSelectChange,
+                                                            onSelectChange,
   onAddSelected,
   onClose,
 }) => {
@@ -288,9 +267,9 @@ export const PomScanModal: React.FC<PomScanModalProps> = ({
               columns={columns}
               dataSource={scanResults.results}
               pagination={false}
-              rowKey={(_, index) => index}
-              size="small"
-              scroll={{ x: 800 }}
+              rowKey={(record) =>
+                  `${record.groupId}-${record.artifactId}-${record.version}`
+              }
             />
 
             {scanResults.results.length === 0 && <Empty />}
