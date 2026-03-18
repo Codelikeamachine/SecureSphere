@@ -68,8 +68,7 @@ public class CveService {
             Map<String, Object> cveData = (Map<String, Object>) cve.get("cve");
             String cveId = (String) cveData.get("id");
 
-            if (vulnerabilityRepository.findAll().stream()
-                    .noneMatch(v -> cveId.equals(v.getCveId()))) {
+            if (!vulnerabilityRepository.existsByCveId(cveId)) {
 
                 String description = "";
                 try {
