@@ -4,8 +4,12 @@ import com.vultracker.dto.LoginRequest;
 import com.vultracker.dto.LoginResponse;
 import com.vultracker.dto.RegisterRequest;
 import com.vultracker.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -19,45 +23,30 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
-        try {
-            LoginResponse response = authService.login(request);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 
     @PostMapping("/register")
-    public ResponseEntity<String> register(@RequestBody RegisterRequest request) {
-        try {
-            authService.register(request);
-            return ResponseEntity.ok("User registered successfully");
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, String> register(@Valid @RequestBody RegisterRequest request) {
+        authService.register(request);
+        return Map.of("message", "User registered successfully");
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<String> logout(@RequestHeader("Authorization") String sessionToken) {
-        try {
-            String token = sessionToken.replace("Bearer ", "");
-            authService.logout(token);
-            return ResponseEntity.ok("Logged out successfully");
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public Map<String, String> logout(@RequestHeader("Authorization") String sessionToken) {
+        authService.logout(authService.resolveToken(sessionToken));
+        return Map.of("message", "Logged out successfully");
     }
 
     @GetMapping("/validate")
-    public ResponseEntity<String> validateSession(@RequestHeader("Authorization") String sessionToken) {
-        try {
-            String token = sessionToken.replace("Bearer ", "");
-            authService.validateSession(token);
-            return ResponseEntity.ok("Valid session");
-        } catch (Exception e) {
-            return ResponseEntity.unauthorized().build();
-        }
+    public ResponseEntity<Map<String, Object>> validate(@RequestHeader("Authorization") String sessionToken) {
+        var user = authService.validateSession(authService.resolveToken(sessionToken));
+        return ResponseEntity.ok(Map.of(
+                "valid", true,
+                "username", user.getUsername(),
+                "role", user.getRole().name()
+        ));
     }
 }
-

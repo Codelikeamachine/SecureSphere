@@ -1,62 +1,37 @@
 package com.vultracker.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ApiErrorResponse {
-    private boolean success;
+    @Builder.Default
+    private boolean success = false;
     private String message;
     private String errorCode;
     private List<FieldError> fieldErrors;
     private String path;
     private int status;
-    private LocalDateTime timestamp;
+    @Builder.Default
+    private LocalDateTime timestamp = LocalDateTime.now();
 
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class FieldError {
-        public String field;
-        public String message;
-        public Object rejectedValue;
-
-        public FieldError(String field, String message, Object rejectedValue) {
-            this.field = field;
-            this.message = message;
-            this.rejectedValue = rejectedValue;
-        }
-
-        public String getField() { return field; }
-        public String getMessage() { return message; }
-        public Object getRejectedValue() { return rejectedValue; }
+        private String field;
+        private String message;
+        private Object rejectedValue;
     }
-
-    public ApiErrorResponse(String message, String errorCode, int status) {
-        this.success = false;
-        this.message = message;
-        this.errorCode = errorCode;
-        this.status = status;
-        this.timestamp = LocalDateTime.now();
-    }
-
-    public ApiErrorResponse(String message, String errorCode, int status, String path) {
-        this(message, errorCode, status);
-        this.path = path;
-    }
-
-    public ApiErrorResponse(String message, String errorCode, int status, List<FieldError> fieldErrors) {
-        this(message, errorCode, status);
-        this.fieldErrors = fieldErrors;
-    }
-
-    // Getters and Setters
-    public boolean isSuccess() { return success; }
-    public String getMessage() { return message; }
-    public String getErrorCode() { return errorCode; }
-    public List<FieldError> getFieldErrors() { return fieldErrors; }
-    public String getPath() { return path; }
-    public int getStatus() { return status; }
-    public LocalDateTime getTimestamp() { return timestamp; }
-
-    public void setFieldErrors(List<FieldError> fieldErrors) { this.fieldErrors = fieldErrors; }
 }
 
