@@ -1,15 +1,17 @@
 package com.vultracker.service;
 
+import com.vultracker.dto.FirstLoginPasswordRequest;
 import com.vultracker.dto.LoginRequest;
 import com.vultracker.dto.LoginResponse;
 import com.vultracker.dto.RegisterRequest;
 import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ConflictException;
 import com.vultracker.model.AppUser;
+import com.vultracker.model.RefreshToken;
 import com.vultracker.model.Role;
-import com.vultracker.model.Session;
 import com.vultracker.repository.AppUserRepository;
-import com.vultracker.repository.SessionRepository;
+import com.vultracker.repository.RefreshTokenRepository;
+import com.vultracker.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,9 +21,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
+import java.util.HexFormat;
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -29,95 +34,178 @@ public class AuthService {
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
 
     private final AppUserRepository appUserRepository;
-    private final SessionRepository sessionRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
-    private final int sessionExpiryHours;
+    private final JwtService jwtService;
+    private final long refreshTokenTtlHours;
 
     public AuthService(AppUserRepository appUserRepository,
-                       SessionRepository sessionRepository,
+                       RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder,
-                       @Value("${app.session.expiry-hours:24}") int sessionExpiryHours) {
+                       JwtService jwtService,
+                       @Value("${app.auth.refresh-token-ttl-hours:168}") long refreshTokenTtlHours) {
         this.appUserRepository = appUserRepository;
-        this.sessionRepository = sessionRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
-        this.sessionExpiryHours = sessionExpiryHours;
+        this.jwtService = jwtService;
+        this.refreshTokenTtlHours = refreshTokenTtlHours;
     }
 
     @Transactional
-    public LoginResponse login(LoginRequest request) {
-        AppUser user = appUserRepository.findByUsername(request.getUsername())
+    public LoginResult login(LoginRequest request) {
+        AppUser user = appUserRepository.findByUsernameIgnoreCase(request.getUsername().trim())
                 .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        if (Boolean.TRUE.equals(user.getPasswordSetupRequired())) {
+            return new LoginResult(
+                    LoginResponse.builder()
+                            .accessToken(null)
+                            .tokenType("Bearer")
+                            .expiresIn(0)
+                            .username(user.getUsername())
+                            .role(user.getRole().name())
+                            .passwordSetupRequired(true)
+                            .build(),
+                    null
+            );
+        }
+
+        if (!StringUtils.hasText(user.getPasswordHash()) || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new BadCredentialsException("Invalid username or password");
         }
 
-        deactivateActiveSessions(user);
-
-        String sessionToken = UUID.randomUUID().toString();
-        Session session = Session.builder()
-                .user(user)
-                .sessionToken(sessionToken)
-                .expiresAt(LocalDateTime.now().plusHours(sessionExpiryHours))
-                .isActive(true)
-                .build();
-        sessionRepository.save(session);
+        TokenPair tokenPair = issueTokens(user);
 
         logger.info("User {} logged in successfully", user.getUsername());
 
+        return new LoginResult(
+                LoginResponse.builder()
+                        .accessToken(tokenPair.accessToken())
+                        .tokenType("Bearer")
+                        .expiresIn(jwtService.getAccessTokenTtlSeconds())
+                        .username(user.getUsername())
+                        .role(user.getRole().name())
+                        .passwordSetupRequired(Boolean.TRUE.equals(user.getPasswordSetupRequired()))
+                        .build(),
+                tokenPair.rawRefreshToken()
+        );
+    }
+
+    @Transactional
+    public LoginResult setupPasswordAndLogin(FirstLoginPasswordRequest request) {
+        AppUser user = appUserRepository.findByUsernameIgnoreCase(request.getUsername().trim())
+                .orElseThrow(() -> new AuthenticationException("User not found"));
+
+        if (!Boolean.TRUE.equals(user.getPasswordSetupRequired())) {
+            throw new AuthenticationException("Password setup is not required for this user");
+        }
+        if (!StringUtils.hasText(request.getPassword()) || request.getPassword().trim().length() < 4) {
+            throw new AuthenticationException("Password must be at least 4 characters");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword().trim()));
+        user.setPasswordSetupRequired(Boolean.FALSE);
+        appUserRepository.save(user);
+
+        TokenPair tokenPair = issueTokens(user);
+
+        return new LoginResult(
+                LoginResponse.builder()
+                        .accessToken(tokenPair.accessToken())
+                        .tokenType("Bearer")
+                        .expiresIn(jwtService.getAccessTokenTtlSeconds())
+                        .username(user.getUsername())
+                        .role(user.getRole().name())
+                        .passwordSetupRequired(false)
+                        .build(),
+                tokenPair.rawRefreshToken()
+        );
+    }
+
+    @Transactional
+    public LoginResult refresh(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            throw new AuthenticationException("Refresh token is required");
+        }
+
+        String hash = hashToken(refreshToken);
+        RefreshToken storedToken = refreshTokenRepository
+                .findByTokenHashAndRevokedFalseAndExpiresAtAfter(hash, LocalDateTime.now())
+                .orElseThrow(() -> new AuthenticationException("Invalid refresh token"));
+
+        AppUser user = storedToken.getUser();
+        storedToken.setRevoked(true);
+        refreshTokenRepository.save(storedToken);
+
+        TokenPair tokenPair = issueTokens(user);
+        return new LoginResult(
+                LoginResponse.builder()
+                        .accessToken(tokenPair.accessToken())
+                        .tokenType("Bearer")
+                        .expiresIn(jwtService.getAccessTokenTtlSeconds())
+                        .username(user.getUsername())
+                        .role(user.getRole().name())
+                        .passwordSetupRequired(Boolean.TRUE.equals(user.getPasswordSetupRequired()))
+                        .build(),
+                tokenPair.rawRefreshToken()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public AppUser resolveByUsername(String username) {
+        return appUserRepository.findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new AuthenticationException("User not found"));
+    }
+
+    @Transactional
+    public void logout(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            return;
+        }
+        String hash = hashToken(refreshToken);
+        Optional<RefreshToken> stored = refreshTokenRepository.findByTokenHashAndRevokedFalseAndExpiresAtAfter(hash, LocalDateTime.now());
+        stored.ifPresent(refresh -> {
+            refresh.setRevoked(true);
+            refreshTokenRepository.save(refresh);
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public LoginResponse validateAccessToken(String accessToken) {
+        String username = jwtService.parse(accessToken).getSubject();
+        AppUser user = resolveByUsername(username);
         return LoginResponse.builder()
-                .sessionToken(sessionToken)
+                .accessToken(accessToken)
                 .tokenType("Bearer")
-                .expiresIn(sessionExpiryHours * 3600L)
+                .expiresIn(jwtService.getAccessTokenTtlSeconds())
                 .username(user.getUsername())
                 .role(user.getRole().name())
+                .passwordSetupRequired(Boolean.TRUE.equals(user.getPasswordSetupRequired()))
                 .build();
     }
 
     @Transactional
     public void register(RegisterRequest request) {
-        if (appUserRepository.existsByUsername(request.getUsername())) {
+        String username = request.getUsername().trim();
+        String email = request.getEmail().trim().toLowerCase();
+        if (appUserRepository.existsByUsername(username)) {
             throw new ConflictException("Username already exists");
         }
-        if (appUserRepository.existsByEmail(request.getEmail())) {
+        if (appUserRepository.existsByEmail(email)) {
             throw new ConflictException("Email already exists");
         }
 
         AppUser user = AppUser.builder()
-                .username(request.getUsername().trim())
-                .email(request.getEmail().trim().toLowerCase())
+                .username(username)
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .role(Role.USER)
+                .passwordSetupRequired(false)
+                .role(Role.VIEWER)
                 .build();
 
         appUserRepository.save(user);
-        logger.info("User {} registered successfully", user.getUsername());
-    }
 
-    @Transactional
-    public void logout(String sessionToken) {
-        if (!StringUtils.hasText(sessionToken)) {
-            throw new AuthenticationException("Session token is required");
-        }
-        Session session = sessionRepository.findBySessionToken(sessionToken)
-                .orElseThrow(() -> new AuthenticationException("Session not found"));
-        session.setIsActive(false);
-        sessionRepository.save(session);
-    }
-
-    @Transactional(readOnly = true)
-    public AppUser validateSession(String sessionToken) {
-        if (!StringUtils.hasText(sessionToken)) {
-            throw new AuthenticationException("Session token is required");
-        }
-        Session session = sessionRepository.findBySessionToken(sessionToken)
-                .orElseThrow(() -> new AuthenticationException("Invalid session"));
-
-        if (!Boolean.TRUE.equals(session.getIsActive()) || session.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new AuthenticationException("Session expired or inactive");
-        }
-
-        return session.getUser();
+        logger.info("User {} registered successfully with VIEWER role", user.getUsername());
     }
 
     public String resolveToken(String authorizationHeader) {
@@ -127,11 +215,31 @@ public class AuthService {
         return authorizationHeader.substring(7);
     }
 
-    private void deactivateActiveSessions(AppUser user) {
-        List<Session> activeSessions = sessionRepository.findAllByUserAndIsActiveTrue(user);
-        activeSessions.forEach(existingSession -> existingSession.setIsActive(false));
-        if (!activeSessions.isEmpty()) {
-            sessionRepository.saveAll(activeSessions);
+    private TokenPair issueTokens(AppUser user) {
+        String accessToken = jwtService.createAccessToken(user);
+        String rawRefreshToken = java.util.UUID.randomUUID() + "." + java.util.UUID.randomUUID();
+        refreshTokenRepository.save(RefreshToken.builder()
+                .user(user)
+                .tokenHash(hashToken(rawRefreshToken))
+                .expiresAt(LocalDateTime.now().plusHours(refreshTokenTtlHours))
+                .revoked(false)
+                .build());
+        return new TokenPair(accessToken, rawRefreshToken);
+    }
+
+    private String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
         }
+    }
+
+    public record LoginResult(LoginResponse response, String refreshToken) {
+    }
+
+    private record TokenPair(String accessToken, String rawRefreshToken) {
     }
 }

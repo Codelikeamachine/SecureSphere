@@ -1,132 +1,180 @@
 import React, { useState } from 'react';
-import { authAPI, LoginRequest } from '../api/endpoints';
-import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
-import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Form, Input, Button, Card, message, Row, Col, Divider, Typography } from 'antd';
+import { LockOutlined, UserOutlined, ShieldOutlined } from '@ant-design/icons';
+import { useNavigate, Link } from 'react-router-dom';
+import apiClient from '../services/apiClient';
+import { setSession } from '../hooks/useSession';
+
+const { Title, Text, Paragraph } = Typography;
 
 export const Login: React.FC = () => {
+  const [form] = Form.useForm();
   const navigate = useNavigate();
-  const login = useAuthStore((state) => state.login);
-  const [formData, setFormData] = useState<LoginRequest>({
-    username: '',
-    password: '',
-  });
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const onFinish = async (values: { username: string; password: string }) => {
     setLoading(true);
-
     try {
-      const response = await authAPI.login(formData);
-      const { accessToken, username } = response.data;
-      login(accessToken, username);
+      const response = await apiClient.post('/api/auth/login', values);
+      const { sessionToken, username, role } = response.data;
+      
+      setSession({
+        token: sessionToken,
+        username,
+        role,
+      });
+      
+      message.success(`Welcome back, ${username}!`);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+    } catch (error: any) {
+      const errorMsg = error.response?.data?.message || 'Login failed. Please check your credentials.';
+      message.error(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-500 via-blue-600 to-blue-800 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-lg shadow-2xl p-8">
-          {/* Logo */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-blue-600">VulTracker</h1>
-            <p className="text-gray-600 mt-2">Vulnerability Management System</p>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg flex items-center gap-2">
-              <AlertCircle size={20} />
-              {error}
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label className="block text-gray-700 font-semibold mb-2">
-                Username
-              </label>
-              <input
-                type="text"
-                name="username"
-                value={formData.username}
-                onChange={handleChange}
-                placeholder="Enter your username"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                required
-              />
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-purple-950 to-slate-900 flex items-center justify-center p-4">
+      <Row gutter={[32, 32]} justify="center" align="middle" style={{ width: '100%' }} className="max-w-6xl">
+        {/* Left Side - Features */}
+        <Col xs={24} md={12}>
+          <div className="text-white space-y-8">
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <ShieldOutlined style={{ fontSize: '32px', color: '#8b5cf6' }} />
+                <Title level={1} className="!text-white !m-0">Vulnerability Tracker</Title>
+              </div>
+              <Paragraph className="!text-gray-300 !text-lg">
+                Enterprise-grade dependency vulnerability management
+              </Paragraph>
             </div>
 
-            <div className="mb-6">
-              <label className="block text-gray-700 font-semibold mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="Enter your password"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                >
-                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                </button>
+            <Divider className="!border-gray-700" />
+
+            <div className="space-y-6">
+              <div className="flex gap-4">
+                <ShieldOutlined className="text-purple-400" style={{ fontSize: '24px', flexShrink: 0 }} />
+                <div>
+                  <Title level={5} className="!text-white">Secure Session Management</Title>
+                  <Text className="!text-gray-400">Enterprise-grade authentication with secure session tokens</Text>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <ShieldOutlined className="text-purple-400" style={{ fontSize: '24px', flexShrink: 0 }} />
+                <div>
+                  <Title level={5} className="!text-white">Role-Based Access Control</Title>
+                  <Text className="!text-gray-400">Admin, Security, Developer, and Viewer roles</Text>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <ShieldOutlined className="text-purple-400" style={{ fontSize: '24px', flexShrink: 0 }} />
+                <div>
+                  <Title level={5} className="!text-white">Real-time Vulnerability Tracking</Title>
+                  <Text className="!text-gray-400">Monitor CVEs and track remediation status</Text>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <ShieldOutlined className="text-purple-400" style={{ fontSize: '24px', flexShrink: 0 }} />
+                <div>
+                  <Title level={5} className="!text-white">Maven Integration</Title>
+                  <Text className="!text-gray-400">Scan pom.xml files and identify vulnerable dependencies</Text>
+                </div>
               </div>
             </div>
+          </div>
+        </Col>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 text-white font-semibold py-2 rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        {/* Right Side - Login Form */}
+        <Col xs={24} sm={20} md={12}>
+          <Card 
+            className="shadow-2xl border-0" 
+            style={{ backgroundColor: '#1f2937', borderRadius: '12px' }}
+          >
+            <div className="text-center mb-8">
+              <Title level={2} className="!text-white !mb-2">Login to Your Account</Title>
+              <Text className="!text-gray-400">Continue with your credentials</Text>
+            </div>
+
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={onFinish}
+              autoComplete="off"
+              size="large"
             >
-              {loading ? 'Logging in...' : 'Login'}
-            </button>
-          </form>
+              <Form.Item
+                label={<span className="!text-gray-300">Username</span>}
+                name="username"
+                rules={[
+                  { required: true, message: 'Please enter your username' },
+                  { min: 2, message: 'Username must be at least 2 characters' },
+                ]}
+              >
+                <Input
+                  prefix={<UserOutlined />}
+                  placeholder="Enter your username"
+                  disabled={loading}
+                  style={{ backgroundColor: '#111827', color: 'white', borderColor: '#374151' }}
+                />
+              </Form.Item>
 
-          {/* Register Link */}
-          <p className="text-center text-gray-600 mt-6">
-            Don't have an account?{' '}
-            <a href="/register" className="text-blue-600 font-semibold hover:underline">
-              Register here
-            </a>
-          </p>
-        </div>
+              <Form.Item
+                label={<span className="!text-gray-300">Password</span>}
+                name="password"
+                rules={[
+                  { required: true, message: 'Please enter your password' },
+                  { min: 4, message: 'Password must be at least 4 characters' },
+                ]}
+              >
+                <Input.Password
+                  prefix={<LockOutlined />}
+                  placeholder="Enter your password"
+                  disabled={loading}
+                  style={{ backgroundColor: '#111827', borderColor: '#374151' }}
+                />
+              </Form.Item>
 
-        {/* Demo Credentials */}
-        <div className="mt-6 bg-white bg-opacity-90 rounded-lg shadow-lg p-4 text-center">
-          <p className="text-sm text-gray-700 mb-2">Demo Credentials:</p>
-          <p className="text-xs text-gray-600">
-            Username: <span className="font-mono font-semibold">demo</span>
-          </p>
-          <p className="text-xs text-gray-600">
-            Password: <span className="font-mono font-semibold">demo123</span>
-          </p>
-        </div>
-      </div>
+              <Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  block
+                  loading={loading}
+                  style={{ 
+                    height: '40px',
+                    fontSize: '16px',
+                    fontWeight: 'bold',
+                    backgroundColor: '#8b5cf6',
+                    borderColor: '#8b5cf6'
+                  }}
+                >
+                  {loading ? 'Signing In...' : 'Sign In'}
+                </Button>
+              </Form.Item>
+            </Form>
+
+            <Divider className="!border-gray-700" />
+
+            <div className="text-center">
+              <Text className="!text-gray-400">Don't have an account? </Text>
+              <Link to="/register" className="text-purple-400 font-semibold hover:text-purple-300 transition">
+                Register here
+              </Link>
+            </div>
+
+            <div className="mt-6 p-4 bg-blue-900 rounded-lg border border-blue-700">
+              <Text className="!text-blue-200 text-xs">
+                <strong>Demo Credentials:</strong><br />
+                Username: demo | Password: demo
+              </Text>
+            </div>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

@@ -1,75 +1,41 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Header } from './components/Header';
+import React, { Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Spin } from 'antd';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { FirstLoginPasswordPage } from './pages/FirstLoginPasswordPage';
+import { HomePage } from './pages/HomePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
-import { Dashboard } from './pages/Dashboard';
-import { Vulnerabilities } from './pages/Vulnerabilities';
-import { Scan } from './pages/Scan';
-import { CveSearch } from './pages/CveSearch';
-import { NvdDatabase } from './pages/NvdDatabase';
-import './index.css';
 
-function App() {
+const LoadingSpinner = () => (
+  <div className="flex items-center justify-center min-h-screen">
+    <Spin size="large" />
+  </div>
+);
+
+export default function App() {
   return (
-    <Router>
-      <div className="min-h-screen bg-gray-50">
-        <Header />
+    <BrowserRouter>
+      <Suspense fallback={<LoadingSpinner />}>
         <Routes>
-          {/* Public Routes */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-
-          {/* Protected Routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/first-login-password" element={<FirstLoginPasswordPage />} />
+          
           <Route
             path="/dashboard"
             element={
               <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/vulnerabilities"
-            element={
-              <ProtectedRoute>
-                <Vulnerabilities />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/scan"
-            element={
-              <ProtectedRoute>
-                <Scan />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/cves"
-            element={
-              <ProtectedRoute>
-                <CveSearch />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/nvd-database"
-            element={
-              <ProtectedRoute>
-                <NvdDatabase />
+                <HomePage />
               </ProtectedRoute>
             }
           />
 
-          {/* Redirects */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
-      </div>
-    </Router>
+      </Suspense>
+    </BrowserRouter>
   );
 }
-
-export default App;
 

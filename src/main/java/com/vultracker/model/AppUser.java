@@ -26,12 +26,15 @@ public class AppUser {
     @Column(unique = true, nullable = false, length = 150)
     private String email;
 
-    @Column(nullable = false)
+    @Column
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private Role role;
+
+    @Column(name = "password_setup_required", nullable = false)
+    private Boolean passwordSetupRequired;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -43,6 +46,9 @@ public class AppUser {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        if (passwordSetupRequired == null) {
+            passwordSetupRequired = Boolean.FALSE;
+        }
     }
 
     @PreUpdate

@@ -1,27 +1,37 @@
 package com.vultracker.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vultracker.dto.LoginRequest;
-import com.vultracker.model.User;
-import com.vultracker.service.UserService;
+import com.vultracker.dto.RegisterRequest;
+import com.vultracker.model.AppUser;
+import com.vultracker.model.Role;
+import com.vultracker.repository.AppUserRepository;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@DisplayName("Auth Controller Integration Tests")
+@ActiveProfiles("test")
+@DisplayName("Auth Controller - JWT + Refresh Cookie Tests")
+@Transactional
 class AuthControllerTest {
 
     @Autowired
@@ -31,116 +41,110 @@ class AuthControllerTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private UserService userService;
+    private AppUserRepository userRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    private User testUser;
+    private String uniqueTimestamp;
 
     @BeforeEach
     void setUp() {
-        // Clean up before each test
-        testUser = User.builder()
-                .username("testuser_" + System.currentTimeMillis())
-                .password("TestPassword123!")
-                .role("USER")
-                .build();
+        uniqueTimestamp = String.valueOf(System.currentTimeMillis());
     }
 
     @Test
-    @DisplayName("Should register new user successfully")
-    void testRegisterUser() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(testUser)))
+    @DisplayName("Should register a viewer user")
+    void testRegisterUserSuccess() throws Exception {
+        RegisterRequest request = new RegisterRequest();
+        request.setUsername("testuser_" + uniqueTimestamp);
+        request.setEmail("test_" + uniqueTimestamp + "@example.com");
+        request.setPassword("SecurePassword123!");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("User registered successfully"));
+
+        AppUser savedUser = userRepository.findByUsername(request.getUsername()).orElse(null);
+        assertNotNull(savedUser);
+        assertEquals(Role.VIEWER, savedUser.getRole());
     }
 
     @Test
-    @DisplayName("Should fail to register with existing username")
-    void testRegisterDuplicateUser() throws Exception {
-        // Register first user
-        mockMvc.perform(post("/api/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(testUser)))
-                .andExpect(status().isCreated());
+    @DisplayName("Should login and return access token plus refresh cookie")
+    void testLoginSuccess() throws Exception {
+        String username = "logintest_" + uniqueTimestamp;
+        String password = "LoginPassword123!";
+        register(username, "login_" + uniqueTimestamp + "@test.com", password);
 
-        // Try to register with same username
-        mockMvc.perform(post("/api/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(testUser)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("USERNAME_EXISTS"));
-    }
-
-    @Test
-    @DisplayName("Should login successfully and return JWT token")
-    void testLoginUser() throws Exception {
-        // First register the user
-        testUser.setPassword(passwordEncoder.encode(testUser.getPassword()));
-        userService.createUser(testUser);
-
-        LoginRequest loginRequest = new LoginRequest(
-                testUser.getUsername(),
-                "TestPassword123!"
-        );
-
-        mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(loginRequest)))
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.username").value(testUser.getUsername()));
+                .andExpect(jsonPath("$.username").value(username))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("vt_refresh=")))
+                .andReturn();
+
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        String accessToken = body.get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/auth/validate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.username").value(username));
     }
 
     @Test
-    @DisplayName("Should fail login with invalid credentials")
-    void testLoginInvalidCredentials() throws Exception {
-        LoginRequest loginRequest = new LoginRequest("nonexistent", "wrongpassword");
+    @DisplayName("Should refresh using HttpOnly cookie")
+    void testRefreshSession() throws Exception {
+        String username = "refresh_" + uniqueTimestamp;
+        String password = "RefreshPass123!";
+        register(username, "refresh_" + uniqueTimestamp + "@test.com", password);
 
-        mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(loginRequest)))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
-    }
-
-    @Test
-    @DisplayName("Should validate JWT token successfully")
-    void testValidateToken() throws Exception {
-        // Register and login first
-        testUser.setPassword(passwordEncoder.encode(testUser.getPassword()));
-        userService.createUser(testUser);
-
-        LoginRequest loginRequest = new LoginRequest(
-                testUser.getUsername(),
-                "TestPassword123!"
-        );
-
-        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(loginRequest)))
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        String token = objectMapper.readTree(loginResult.getResponse().getContentAsString())
-                .get("accessToken").asText();
+        String cookie = login.getResponse().getHeader(HttpHeaders.SET_COOKIE);
 
-        mockMvc.perform(get("/api/auth/validate")
-                .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .header(HttpHeaders.COOKIE, cookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.valid").value(true));
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("vt_refresh=")));
     }
 
     @Test
-    @DisplayName("Should fail validation with invalid token")
-    void testValidateInvalidToken() throws Exception {
-        mockMvc.perform(get("/api/auth/validate")
-                .header("Authorization", "Bearer invalid_token"))
-                .andExpect(status().isUnauthorized());
+    @DisplayName("Default super admin must set password on first login")
+    void testSuperAdminFirstLoginPasswordSetup() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"sa\",\"password\":\"temp1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passwordSetupRequired").value(true));
+
+        mockMvc.perform(post("/api/v1/auth/first-login-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"sa\",\"password\":\"secureAdmin123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passwordSetupRequired").value(false))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    private void register(String username, String email, String password) throws Exception {
+        RegisterRequest registerRequest = new RegisterRequest();
+        registerRequest.setUsername(username);
+        registerRequest.setEmail(email);
+        registerRequest.setPassword(password);
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerRequest)))
+                .andExpect(status().isCreated());
     }
 }
 

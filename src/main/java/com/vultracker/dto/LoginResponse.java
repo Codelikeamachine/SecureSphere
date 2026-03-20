@@ -10,9 +10,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class LoginResponse {
-    private String sessionToken;
+    private String accessToken;
     private String tokenType;
     private long expiresIn;
     private String username;
     private String role;
+    private boolean passwordSetupRequired;
 }

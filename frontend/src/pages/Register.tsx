@@ -1,157 +1,153 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { authAPI } from '../api/endpoints';
-import { useAuthStore } from '../store/authStore';
-import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Form, Input, Button, Card, message, Row, Col } from 'antd';
+import { UserOutlined, MailOutlined, LockOutlined } from '@ant-design/icons';
+import { useNavigate, Link } from 'react-router-dom';
+import apiClient from '../services/apiClient';
 
 export const Register: React.FC = () => {
+  const [form] = Form.useForm();
   const navigate = useNavigate();
-  const login = useAuthStore((state) => state.login);
-  const [formData, setFormData] = useState({
-    username: '',
-    password: '',
-    confirmPassword: '',
-  });
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
+  const onFinish = async (values: {
+    username: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+  }) => {
     setLoading(true);
-
     try {
-      await authAPI.register({
-        username: formData.username,
-        password: formData.password,
+      await apiClient.post('/api/auth/register', {
+        username: values.username,
+        email: values.email,
+        password: values.password,
       });
-
-      // Auto-login after registration
-      const loginResponse = await authAPI.login({
-        username: formData.username,
-        password: formData.password,
-      });
-
-      const { accessToken, username } = loginResponse.data;
-      login(accessToken, username);
-      navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+      
+      message.success('Registration successful! Please login.');
+      navigate('/login');
+    } catch (error: any) {
+      const errorMsg = error.response?.data?.message || 'Registration failed. Please try again.';
+      message.error(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-500 via-blue-600 to-blue-800 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-lg shadow-2xl p-8">
-          {/* Logo */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-blue-600">VulTracker</h1>
-            <p className="text-gray-600 mt-2">Create Your Account</p>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg flex items-center gap-2">
-              <AlertCircle size={20} />
-              {error}
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label className="block text-gray-700 font-semibold mb-2">
-                Username
-              </label>
-              <input
-                type="text"
-                name="username"
-                value={formData.username}
-                onChange={handleChange}
-                placeholder="Choose a username"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                required
-                minLength={3}
-              />
-              <p className="text-xs text-gray-500 mt-1">Min. 3 characters</p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+      <Row gutter={[32, 32]} justify="center" align="middle" style={{ width: '100%' }}>
+        <Col xs={24} sm={20} md={12} lg={8}>
+          <Card className="shadow-2xl border-0">
+            <div className="text-center mb-8">
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">
+                📝 Create Account
+              </h1>
+              <p className="text-gray-500">Join Vulnerability Tracker</p>
             </div>
 
-            <div className="mb-4">
-              <label className="block text-gray-700 font-semibold mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="Create a password"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                  required
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                >
-                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                </button>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">Min. 6 characters</p>
-            </div>
-
-            <div className="mb-6">
-              <label className="block text-gray-700 font-semibold mb-2">
-                Confirm Password
-              </label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                name="confirmPassword"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                placeholder="Confirm your password"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 text-white font-semibold py-2 rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={onFinish}
+              autoComplete="off"
             >
-              {loading ? 'Creating Account...' : 'Create Account'}
-            </button>
-          </form>
+              <Form.Item
+                label="Username"
+                name="username"
+                rules={[
+                  { required: true, message: 'Please enter a username' },
+                  { min: 3, message: 'Username must be at least 3 characters' },
+                  { max: 50, message: 'Username must be at most 50 characters' },
+                ]}
+              >
+                <Input
+                  prefix={<UserOutlined />}
+                  placeholder="Choose a username"
+                  size="large"
+                  disabled={loading}
+                />
+              </Form.Item>
 
-          {/* Login Link */}
-          <p className="text-center text-gray-600 mt-6">
-            Already have an account?{' '}
-            <a href="/login" className="text-blue-600 font-semibold hover:underline">
-              Login here
-            </a>
-          </p>
-        </div>
-      </div>
+              <Form.Item
+                label="Email"
+                name="email"
+                rules={[
+                  { required: true, message: 'Please enter your email' },
+                  { type: 'email', message: 'Please enter a valid email' },
+                ]}
+              >
+                <Input
+                  prefix={<MailOutlined />}
+                  placeholder="your@email.com"
+                  type="email"
+                  size="large"
+                  disabled={loading}
+                />
+              </Form.Item>
+
+              <Form.Item
+                label="Password"
+                name="password"
+                rules={[
+                  { required: true, message: 'Please enter a password' },
+                  { min: 6, message: 'Password must be at least 6 characters' },
+                ]}
+              >
+                <Input.Password
+                  prefix={<LockOutlined />}
+                  placeholder="Password"
+                  size="large"
+                  disabled={loading}
+                />
+              </Form.Item>
+
+              <Form.Item
+                label="Confirm Password"
+                name="confirmPassword"
+                dependencies={['password']}
+                rules={[
+                  { required: true, message: 'Please confirm your password' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value || getFieldValue('password') === value) {
+                        return Promise.resolve();
+                      }
+                      return Promise.reject(new Error('Passwords do not match'));
+                    },
+                  }),
+                ]}
+              >
+                <Input.Password
+                  prefix={<LockOutlined />}
+                  placeholder="Confirm password"
+                  size="large"
+                  disabled={loading}
+                />
+              </Form.Item>
+
+              <Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  size="large"
+                  block
+                  loading={loading}
+                  className="h-10"
+                >
+                  {loading ? 'Creating Account...' : 'Register'}
+                </Button>
+              </Form.Item>
+            </Form>
+
+            <div className="text-center text-gray-600">
+              Already have an account?{' '}
+              <Link to="/login" className="text-blue-600 font-semibold hover:text-blue-700">
+                Login here
+              </Link>
+            </div>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };
