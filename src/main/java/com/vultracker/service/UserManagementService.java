@@ -18,10 +18,14 @@ public class UserManagementService {
 
     private final AppUserRepository appUserRepository;
     private final ProjectService projectService;
+    private final AuditService auditService;
 
-    public UserManagementService(AppUserRepository appUserRepository, ProjectService projectService) {
+    public UserManagementService(AppUserRepository appUserRepository,
+                                 ProjectService projectService,
+                                 AuditService auditService) {
         this.appUserRepository = appUserRepository;
         this.projectService = projectService;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -60,8 +64,11 @@ public class UserManagementService {
 
         try {
             Role newRole = Role.valueOf(request.getRole().toUpperCase());
+            Role oldRole = user.getRole();
             user.setRole(newRole);
             appUserRepository.save(user);
+            auditService.log(admin, "USER_ROLE_UPDATE", "Updated role for " + user.getUsername() + " from " + oldRole + " to " + newRole);
+            auditService.notify(user, "Role updated", "Your role is now " + newRole.name());
             return toDTO(user);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid role: " + request.getRole());
@@ -79,6 +86,8 @@ public class UserManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         projectService.assignUserToProject(admin, user, request.getProjectId());
+        auditService.log(admin, "USER_PROJECT_ASSIGN", "Assigned project " + request.getProjectId() + " to " + user.getUsername());
+        auditService.notify(user, "Project assigned", "You were assigned to project ID " + request.getProjectId());
     }
 
     @Transactional
@@ -94,6 +103,7 @@ public class UserManagementService {
         AppUser user = appUserRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        auditService.log(admin, "USER_DELETE", "Deleted user " + user.getUsername());
         appUserRepository.delete(user);
     }
 

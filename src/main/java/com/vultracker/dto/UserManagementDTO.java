@@ -24,9 +24,6 @@ public class UserManagementDTO {
     @AllArgsConstructor
     @Builder
     public static class UpdateRoleRequest {
-        @NotNull(message = "User ID is required")
-        private Long userId;
-        
         @NotBlank(message = "Role is required")
         private String role; // ADMIN, SECURITY, DEVELOPER, VIEWER
     }
@@ -36,9 +33,6 @@ public class UserManagementDTO {
     @AllArgsConstructor
     @Builder
     public static class AssignProjectRequest {
-        @NotNull(message = "User ID is required")
-        private Long userId;
-        
         @NotNull(message = "Project ID is required")
         private Long projectId;
     }
