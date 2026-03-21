@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.servlet.http.Cookie;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -110,9 +111,14 @@ class AuthControllerTest {
                 .andReturn();
 
         String cookie = login.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+        String refreshTokenValue = null;
+        if (cookie != null && cookie.startsWith("vt_refresh=")) {
+            String firstPart = cookie.split(";", 2)[0];
+            refreshTokenValue = firstPart.substring("vt_refresh=".length());
+        }
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .header(HttpHeaders.COOKIE, cookie))
+                        .cookie(new Cookie("vt_refresh", refreshTokenValue == null ? "" : refreshTokenValue)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("vt_refresh=")));
@@ -123,7 +129,7 @@ class AuthControllerTest {
     void testSuperAdminFirstLoginPasswordSetup() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"sa\",\"password\":\"temp1234\"}"))
+                        .content("{\"username\":\"sa\",\"password\":\"1234\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.passwordSetupRequired").value(true));
 

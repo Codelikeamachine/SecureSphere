@@ -37,17 +37,20 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuditService auditService;
     private final long refreshTokenTtlHours;
 
     public AuthService(AppUserRepository appUserRepository,
                        RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
+                       AuditService auditService,
                        @Value("${app.auth.refresh-token-ttl-hours:168}") long refreshTokenTtlHours) {
         this.appUserRepository = appUserRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.auditService = auditService;
         this.refreshTokenTtlHours = refreshTokenTtlHours;
     }
 
@@ -57,6 +60,11 @@ public class AuthService {
                 .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
 
         if (Boolean.TRUE.equals(user.getPasswordSetupRequired())) {
+            boolean isSaBootstrap = "sa".equalsIgnoreCase(user.getUsername())
+                    && "1234".equals(request.getPassword());
+            if (!isSaBootstrap) {
+                throw new BadCredentialsException("Invalid username or password");
+            }
             return new LoginResult(
                     LoginResponse.builder()
                             .accessToken(null)
@@ -77,6 +85,7 @@ public class AuthService {
         TokenPair tokenPair = issueTokens(user);
 
         logger.info("User {} logged in successfully", user.getUsername());
+        auditService.log(user, "AUTH_LOGIN", "User logged in");
 
         return new LoginResult(
                 LoginResponse.builder()
@@ -106,6 +115,8 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.getPassword().trim()));
         user.setPasswordSetupRequired(Boolean.FALSE);
         appUserRepository.save(user);
+        auditService.log(user, "AUTH_PASSWORD_SETUP", "First-login password configured");
+        auditService.notify(user, "Password updated", "Your account password has been set successfully.");
 
         TokenPair tokenPair = issueTokens(user);
 
@@ -136,6 +147,7 @@ public class AuthService {
         AppUser user = storedToken.getUser();
         storedToken.setRevoked(true);
         refreshTokenRepository.save(storedToken);
+        auditService.log(user, "AUTH_REFRESH", "Access token refreshed");
 
         TokenPair tokenPair = issueTokens(user);
         return new LoginResult(
@@ -167,6 +179,7 @@ public class AuthService {
         stored.ifPresent(refresh -> {
             refresh.setRevoked(true);
             refreshTokenRepository.save(refresh);
+            auditService.log(refresh.getUser(), "AUTH_LOGOUT", "User logged out");
         });
     }
 
@@ -206,6 +219,8 @@ public class AuthService {
         appUserRepository.save(user);
 
         logger.info("User {} registered successfully with VIEWER role", user.getUsername());
+        auditService.log(user, "AUTH_REGISTER", "User registered with VIEWER role");
+        auditService.notify(user, "Welcome to VulTracker", "Your account is active with VIEWER access.");
     }
 
     public String resolveToken(String authorizationHeader) {
