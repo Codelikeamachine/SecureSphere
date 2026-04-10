@@ -1,0 +1,205 @@
+# Vulnerability Tracker
+
+Track application dependencies, scan for known vulnerabilities, and monitor security posture across projects.
+
+## Checklist
+
+- [x] Add a GitHub-friendly README structure
+- [x] Add a clear architecture diagram (Mermaid)
+- [x] Add local run instructions for backend and frontend
+- [x] Add configuration and environment variable reference
+- [x] Add testing, observability, and contribution sections
+
+## Table Of Contents
+
+- [Overview](#overview)
+- [Architecture Diagram](#architecture-diagram)
+- [Tech Stack](#tech-stack)
+- [Repository Structure](#repository-structure)
+- [Quick Start](#quick-start)
+- [Configuration](#configuration)
+- [API Overview](#api-overview)
+- [Database And Migrations](#database-and-migrations)
+- [Observability](#observability)
+- [Testing](#testing)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## Overview
+
+Vulnerability Tracker is a full-stack platform with:
+
+- A Spring Boot backend for authentication, scan orchestration, vulnerability tracking, and reporting.
+- A React + Vite frontend for dashboards, scan workflows, admin views, and CVE exploration.
+- Persistence with JPA + Liquibase migrations.
+- Metrics exposure through Spring Actuator and Prometheus.
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    U[User Browser] --> FE[Frontend\nReact + Vite]
+    FE --> API[Backend API\nSpring Boot]
+    API --> SEC[Security Layer\nJWT + Spring Security]
+    API --> SVC[Service Layer\nScan + Tracking + NVD]
+    SVC --> DB[(H2 / PostgreSQL)]
+    SVC --> NVD[NVD API]
+    API --> ACT[/actuator/prometheus]
+    PROM[Prometheus] --> ACT
+```
+
+Detailed architecture and request flows: `docs/architecture.md`.
+
+## Tech Stack
+
+Backend:
+
+- Java 17
+- Spring Boot 3.5.x
+- Spring Security (JWT)
+- Spring Data JPA + Hibernate
+- Liquibase
+- H2 / PostgreSQL
+- Spring Actuator + Micrometer Prometheus
+
+Frontend:
+
+- React 18
+- TypeScript
+- Vite 5
+- Axios
+- React Router
+- Ant Design + Tailwind CSS
+
+## Repository Structure
+
+```text
+vulnerability-tracker/
+  src/main/java/com/vultracker/      # backend controllers, services, security, repositories, models
+  src/main/resources/                # application properties, log config, Liquibase changelog
+  src/test/                          # backend tests
+  frontend/                          # React + Vite application
+  Docker/                            # Dockerfile, compose file, helper scripts
+  docs/                              # architecture and project docs
+  prometheus.yml                     # Prometheus scraping configuration
+```
+
+## Quick Start
+
+### 1) Run Backend
+
+Prerequisites:
+
+- JDK 17+
+- Maven or Maven Wrapper
+
+```powershell
+Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker"
+.\mvnw.cmd spring-boot:run
+```
+
+Backend URL: `http://localhost:8080`
+
+### 2) Run Frontend
+
+Prerequisites:
+
+- Node.js 18+
+- npm
+
+```powershell
+Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker\frontend"
+npm install
+npm run dev
+```
+
+Frontend URL: `http://localhost:3000`
+
+### 3) Optional: Docker Stack
+
+The repository includes `Docker/docker-compose.yml` for PostgreSQL, backend app, and Prometheus.
+
+```powershell
+Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker\Docker"
+docker compose up --build
+```
+
+## Configuration
+
+Primary backend config: `src/main/resources/application.properties`
+
+### Important Environment Variables
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `DB_URL` | JDBC datasource URL | H2 in-memory URL |
+| `DB_DRIVER` | JDBC driver class | `org.h2.Driver` |
+| `DB_USERNAME` | DB username | `sa` |
+| `DB_PASSWORD` | DB password | empty |
+| `JWT_SECRET` | JWT signing key | local dev placeholder |
+| `JWT_ACCESS_TOKEN_TTL_SECONDS` | Access token TTL | `900` |
+| `REFRESH_TOKEN_TTL_HOURS` | Refresh token TTL | `168` |
+| `AUTH_COOKIE_SECURE` | Secure cookie toggle | `false` |
+| `NVD_API_KEY` | NVD API key | empty |
+
+Frontend API base URL is controlled by `VITE_API_URL` (used in `frontend/src/services/apiClient.ts`).
+
+## API Overview
+
+Representative endpoints:
+
+- Auth: `/api/v1/auth/*`
+- Scan: `/api/scan/*`, `/api/v1/scan/*`
+- Projects: `/api/projects`, `/api/v1/projects`
+- Dashboard: `/api/dashboard/summary`, `/api/v1/dashboard/summary`
+- Vulnerabilities: `/api/vulnerabilities/*`, `/api/v1/vulnerabilities/*`
+
+Swagger UI (when running backend locally):
+
+- `http://localhost:8080/swagger-ui/index.html`
+
+## Database And Migrations
+
+- Liquibase changelog: `src/main/resources/db/changelog/db.changelog-master.xml`
+- Core entities include users, roles, projects, dependencies, vulnerabilities, refresh tokens, notifications, and audit logs.
+
+## Observability
+
+- Actuator endpoints are enabled for health/metrics/prometheus in `application.properties`.
+- Prometheus scrape configuration is in `prometheus.yml`.
+
+## Testing
+
+Backend test command:
+
+```powershell
+Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker"
+.\mvnw.cmd test
+```
+
+Frontend checks:
+
+```powershell
+Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker\frontend"
+npm run type-check
+npm run build
+```
+
+## Roadmap
+
+- Improve dependency-to-CVE matching depth in scan pipeline.
+- Expand API-level and UI-level test coverage.
+- Add role-based UI controls for administrative operations.
+- Add deployment manifests for staging/production environments.
+
+## Contributing
+
+1. Fork and create a feature branch.
+2. Keep commits focused and descriptive.
+3. Run backend and frontend checks before opening a PR.
+4. Update docs when behavior/configuration changes.
+
+---
+
+If you want this README to target recruiters/open-source users, you can also add screenshots and a short demo GIF under the architecture section.
+
