@@ -9,14 +9,12 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "project_memberships", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"user_id", "project_id"})
-})
+@Table(name = "notification")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ProjectMembership {
+public class Notification {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,9 +24,11 @@ public class ProjectMembership {
     @JoinColumn(name = "user_id", nullable = false)
     private AppUser user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "project_id", nullable = false)
-    private Project project;
+    @Column(nullable = false, length = 255)
+    private String message;
+
+    @Column(name = "is_read", nullable = false)
+    private boolean isRead = false;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -38,4 +38,3 @@ public class ProjectMembership {
         createdAt = LocalDateTime.now();
     }
 }
-

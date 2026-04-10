@@ -26,7 +26,7 @@ export const RegisterPage: React.FC = () => {
     setLoading(true);
 
     try {
-      await apiClient.post('/api/auth/register', {
+      await apiClient.post('/api/v1/auth/register', {
         username: values.username,
         email: values.email,
         password: values.password,

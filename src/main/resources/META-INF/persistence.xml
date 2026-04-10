@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="http://xmlns.jcp.org/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/persistence
+             http://xmlns.jcp.org/xml/ns/persistence/persistence_2_2.xsd"
+             version="2.2">
+
+    <persistence-unit name="vulnerabilityTrackerPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.vultracker.model.AppUser</class>
+        <class>com.vultracker.model.Role</class>
+        <class>com.vultracker.model.Project</class>
+        <class>com.vultracker.model.UserProject</class>
+        <class>com.vultracker.model.Dependency</class>
+        <class>com.vultracker.model.Vulnerability</class>
+        <class>com.vultracker.model.AuditLog</class>
+        <class>com.vultracker.model.RefreshToken</class>
+        <class>com.vultracker.model.Notification</class>
+        <class>com.vultracker.model.UserRole</class>
+        <properties>
+            <property name="javax.persistence.jdbc.driver" value="${DB_DRIVER:org.h2.Driver}"/>
+            <property name="javax.persistence.jdbc.url" value="${DB_URL:jdbc:h2:mem:vulnerability_tracker;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}"/>
+            <property name="javax.persistence.jdbc.user" value="${DB_USERNAME:sa}"/>
+            <property name="javax.persistence.jdbc.password" value="${DB_PASSWORD:}"/>
+            <property name="hibernate.dialect" value="${HIBERNATE_DIALECT:org.hibernate.dialect.H2Dialect}"/>
+            <property name="hibernate.hbm2ddl.auto" value="validate"/>
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+        </properties>
+    </persistence-unit>
+
+</persistence>

@@ -6,6 +6,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "dependencies", uniqueConstraints = {
     @UniqueConstraint(columnNames = {"group_id", "artifact_id", "version"})
@@ -29,6 +32,14 @@ public class Dependency {
     @Column(nullable = false, length = 100)
     private String version;
 
+    @ManyToMany
+    @JoinTable(
+            name = "dependency_vulnerability",
+            joinColumns = @JoinColumn(name = "dependency_id"),
+            inverseJoinColumns = @JoinColumn(name = "vulnerability_id")
+    )
+    private Set<Vulnerability> vulnerabilities = new HashSet<>();
+
     public String getFullName() {
         return groupId + ":" + artifactId + ":" + version;
     }
@@ -37,4 +48,3 @@ public class Dependency {
         return groupId + ":" + artifactId;
     }
 }
-

@@ -4,8 +4,12 @@ import { Spin } from 'antd';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { FirstLoginPasswordPage } from './pages/FirstLoginPasswordPage';
-import { HomePage } from './pages/HomePage';
+import { Dashboard } from './pages/Dashboard';
+import { Vulnerabilities } from './pages/Vulnerabilities';
+import { AdminUsersPage } from './pages/AdminUsersPage';
+import { CveSearch } from './pages/CveSearch';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { Header } from './components/Header';
 
 const LoadingSpinner = () => (
   <div className="flex items-center justify-center min-h-screen">
@@ -26,7 +30,43 @@ export default function App() {
             path="/dashboard"
             element={
               <ProtectedRoute>
-                <HomePage />
+                <>
+                  <Header />
+                  <Dashboard />
+                </>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vulnerabilities"
+            element={
+              <ProtectedRoute>
+                <>
+                  <Header />
+                  <Vulnerabilities />
+                </>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute>
+                <>
+                  <Header />
+                  <AdminUsersPage />
+                </>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cve-search"
+            element={
+              <ProtectedRoute>
+                <>
+                  <Header />
+                  <CveSearch />
+                </>
               </ProtectedRoute>
             }
           />
@@ -38,4 +78,3 @@ export default function App() {
     </BrowserRouter>
   );
 }
-

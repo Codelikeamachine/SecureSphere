@@ -1,320 +1,185 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Card,
-  Row,
-  Col,
-  Button,
-  Upload,
-  Modal,
-  Table,
-  Checkbox,
-  Empty,
-  message,
-  Select,
-  Statistic,
+    Card,
+    Row,
+    Col,
+    Button,
+    Upload,
+    message,
+    Select,
+    Statistic,
+    Typography,
+    Layout,
 } from 'antd';
-import { UploadOutlined, PlusOutlined } from '@ant-design/icons';
+import { UploadOutlined, UserOutlined, BugOutlined, SearchOutlined } from '@ant-design/icons';
 import type { UploadFile } from 'antd/es/upload/interface';
 import apiClient from '../services/apiClient';
 
-interface Dependency {
-  dependencyId: number;
-  groupId: string;
-  artifactId: string;
-  version: string;
-  hasVulnerability: boolean;
-  vulnerabilities: Vulnerability[];
-}
-
-interface Vulnerability {
-  dependencyId: number;
-  vulnerabilityId: number;
-  cveId: string;
-  description: string;
-  severity: string;
-  cvssScore: number;
-  affectedVersionRange: string;
-  safeVersion: string;
-}
-
-interface ScanResults {
-  totalDependencies: number;
-  vulnerableDependencies: number;
-  results: Dependency[];
-}
+const { Title } = Typography;
+const { Content } = Layout;
 
 interface Project {
-  id: number;
-  name: string;
+    id: number;
+    name: string;
+}
+
+interface DashboardSummary {
+    totalVulnerabilities: number;
+    severityDistribution: {
+        [key: string]: number;
+    };
+    fixRate: number;
+    agingVulnerabilities: number;
+    projectHealthScore: number;
 }
 
 export const Dashboard: React.FC = () => {
-  const [scanResults, setScanResults] = useState<ScanResults | null>(null);
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [selectedVulnerabilities, setSelectedVulnerabilities] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(false);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [summary, setSummary] = useState<DashboardSummary | null>(null);
+    const navigate = useNavigate();
 
-  useEffect(() => {
-    loadProjects();
-  }, []);
+    useEffect(() => {
+        loadProjects();
+        fetchDashboardSummary();
+    }, []);
 
-  const loadProjects = async () => {
-    try {
-      const response = await apiClient.get('/api/projects');
-      setProjects(response.data);
-    } catch (error: any) {
-      message.error('Failed to load projects');
-    }
-  };
+    const loadProjects = async () => {
+        try {
+            const response = await apiClient.get('/api/projects');
+            setProjects(response.data);
+        } catch (error: any) {
+            message.error('Failed to load projects');
+        }
+    };
 
-  const handleUpload = async (file: UploadFile) => {
-    setLoading(true);
-    const formData = new FormData();
-    formData.append('file', file as any);
-    if (selectedProjectId) {
-      formData.append('projectId', selectedProjectId.toString());
-    }
+    const fetchDashboardSummary = async () => {
+        try {
+            const response = await apiClient.get('/api/dashboard/summary');
+            setSummary(response.data);
+        } catch (error: any) {
+            message.error('Failed to load dashboard summary');
+        }
+    };
 
-    try {
-      const response = await apiClient.post('/api/scan', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setScanResults(response.data);
-      setSelectedVulnerabilities(new Set());
-      setIsModalVisible(true);
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Scan failed');
-    } finally {
-      setLoading(false);
-    }
-  };
+    const handleUpload = async (file: UploadFile) => {
+        if (!selectedProjectId) {
+            message.warning('Please select a project first');
+            return;
+        }
 
-  const handleTrackVulnerabilities = async () => {
-    if (selectedVulnerabilities.size === 0) {
-      message.warning('Please select at least one vulnerability');
-      return;
-    }
+        setLoading(true);
+        const formData = new FormData();
+        formData.append('file', file as any);
+        formData.append('projectId', selectedProjectId.toString());
 
-    const selections = Array.from(selectedVulnerabilities).map((id) => {
-      const [depId, vulnId] = id.split('-');
-      return {
-        dependencyId: parseInt(depId),
-        vulnerabilityId: parseInt(vulnId),
-      };
-    });
+        try {
+            await apiClient.post('/api/scan/upload-pom', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            message.success('Scan successful!');
+            navigate('/vulnerabilities');
+        } catch (error: any) {
+            message.error(error.response?.data?.message || 'Scan failed');
+        } finally {
+            setLoading(false);
+        }
+    };
 
-    setLoading(true);
-    try {
-      await apiClient.post('/api/vulnerabilities', {
-        projectId: selectedProjectId || null,
-        selections,
-        notes: 'Tracked from dashboard scan',
-      });
-      message.success('Vulnerabilities tracked successfully!');
-      setIsModalVisible(false);
-      setScanResults(null);
-      setSelectedVulnerabilities(new Set());
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to track vulnerabilities');
-    } finally {
-      setLoading(false);
-    }
-  };
+    return (
+        <Layout style={{ padding: '24px' }}>
+            <Content>
+                <Title level={2}>Vulnerability Management Dashboard</Title>
+                <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+                    <Col span={8}>
+                        <Select
+                            placeholder="Select a Project"
+                            style={{ width: '100%' }}
+                            onChange={(value) => setSelectedProjectId(value)}
+                            value={selectedProjectId}
+                        >
+                            {projects.map((project) => (
+                                <Select.Option key={project.id} value={project.id}>
+                                    {project.name}
+                                </Select.Option>
+                            ))}
+                        </Select>
+                    </Col>
+                    <Col span={8}>
+                        <Upload
+                            beforeUpload={() => false}
+                            onChange={({ file }) => handleUpload(file as UploadFile)}
+                            showUploadList={false}
+                            disabled={!selectedProjectId || loading}
+                        >
+                            <Button icon={<UploadOutlined />} loading={loading} block>
+                                Upload POM File
+                            </Button>
+                        </Upload>
+                    </Col>
+                </Row>
 
-  const toggleVulnerability = (depId: number, vulnId: number) => {
-    const key = `${depId}-${vulnId}`;
-    const newSelected = new Set(selectedVulnerabilities);
-    if (newSelected.has(key)) {
-      newSelected.delete(key);
-    } else {
-      newSelected.add(key);
-    }
-    setSelectedVulnerabilities(newSelected);
-  };
+                {summary && (
+                    <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+                        <Col span={6}>
+                            <Card>
+                                <Statistic title="Total Vulnerabilities" value={summary.totalVulnerabilities} />
+                            </Card>
+                        </Col>
+                        <Col span={6}>
+                            <Card>
+                                <Statistic title="Project Health Score" value={`${summary.projectHealthScore}%`} />
+                            </Card>
+                        </Col>
+                        <Col span={6}>
+                            <Card>
+                                <Statistic title="Fix Rate" value={`${summary.fixRate}%`} />
+                            </Card>
+                        </Col>
+                        <Col span={6}>
+                            <Card>
+                                <Statistic title="Aging Vulnerabilities" value={summary.agingVulnerabilities} />
+                            </Card>
+                        </Col>
+                    </Row>
+                )}
 
-  const vulnerabilityColumns = [
-    {
-      title: 'CVE ID',
-      dataIndex: 'cveId',
-      key: 'cveId',
-      render: (text: string) => <span className="font-mono font-bold text-red-600">{text}</span>,
-    },
-    {
-      title: 'Severity',
-      dataIndex: 'severity',
-      key: 'severity',
-      render: (text: string) => {
-        const colors: Record<string, string> = {
-          CRITICAL: 'bg-red-600 text-white',
-          HIGH: 'bg-orange-600 text-white',
-          MEDIUM: 'bg-yellow-600 text-white',
-          LOW: 'bg-blue-600 text-white',
-        };
-        return <span className={`px-2 py-1 rounded text-xs font-bold ${colors[text] || ''}`}>{text}</span>;
-      },
-    },
-    {
-      title: 'CVSS Score',
-      dataIndex: 'cvssScore',
-      key: 'cvssScore',
-      render: (score: number) => <span className="font-bold">{score?.toFixed(1) || 'N/A'}</span>,
-    },
-    {
-      title: 'Safe Version',
-      dataIndex: 'safeVersion',
-      key: 'safeVersion',
-      render: (text: string) => <span className="text-green-600 font-bold">{text || 'N/A'}</span>,
-    },
-    {
-      title: 'Action',
-      key: 'action',
-      render: (_: any, record: Vulnerability) => (
-        <Checkbox
-          checked={selectedVulnerabilities.has(`${record.dependencyId}-${record.vulnerabilityId}`)}
-          onChange={() => toggleVulnerability(record.dependencyId, record.vulnerabilityId)}
-        />
-      ),
-    },
-  ];
-
-  return (
-    <div className="p-6 min-h-screen bg-stone-900">
-      <div className="max-w-7xl mx-auto">
-        <Row gutter={[24, 24]} className="mb-8">
-          <Col xs={24}>
-            <Card className="shadow-lg border-0 bg-gradient-to-r from-purple-900 to-indigo-900">
-              <h1 className="text-3xl font-bold text-white mb-2">📊 Scan Dashboard</h1>
-              <p className="text-gray-300">Upload your pom.xml file to scan for vulnerabilities</p>
-            </Card>
-          </Col>
-        </Row>
-
-        <Row gutter={[24, 24]} className="mb-8">
-          <Col xs={24} md={12}>
-            <Card className="shadow-lg border-0 bg-stone-800">
-              <h2 className="text-lg font-bold text-white mb-4">🔍 Scan New Project</h2>
-              <div className="mb-4">
-                <label className="block text-sm font-semibold text-gray-300 mb-2">
-                  Select Project (Optional)
-                </label>
-                <Select
-                  placeholder="Choose a project"
-                  onChange={(value) => setSelectedProjectId(value)}
-                  value={selectedProjectId}
-                  options={[
-                    { label: 'No Project', value: null },
-                    ...projects.map((p) => ({ label: p.name, value: p.id })),
-                  ]}
-                  className="w-full"
-                />
-              </div>
-              <Upload
-                maxCount={1}
-                accept=".xml"
-                beforeUpload={(file) => {
-                  handleUpload(file);
-                  return false;
-                }}
-                disabled={loading}
-              >
-                <Button
-                  icon={<UploadOutlined />}
-                  size="large"
-                  loading={loading}
-                  block
-                  className="h-10"
-                >
-                  {loading ? 'Scanning...' : 'Upload pom.xml'}
-                </Button>
-              </Upload>
-            </Card>
-          </Col>
-
-          <Col xs={24} md={12}>
-            <Card className="shadow-lg border-0 bg-stone-800">
-              <h2 className="text-lg font-bold text-white mb-4">📋 Create Project</h2>
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                size="large"
-                block
-                className="h-10"
-                onClick={() => {
-                  // TODO: Open create project modal
-                  message.info('Project creation coming soon');
-                }}
-              >
-                New Project
-              </Button>
-            </Card>
-          </Col>
-        </Row>
-
-        {scanResults && (
-          <Card className="shadow-lg border-0 bg-stone-800 mb-8">
-            <Row gutter={[16, 16]}>
-              <Col xs={12} sm={8}>
-                <Statistic
-                  title={<span className="text-gray-400">Total Dependencies</span>}
-                  value={scanResults.totalDependencies}
-                  valueStyle={{ color: '#1890ff' }}
-                />
-              </Col>
-              <Col xs={12} sm={8}>
-                <Statistic
-                  title={<span className="text-gray-400">Vulnerable</span>}
-                  value={scanResults.vulnerableDependencies}
-                  valueStyle={{ color: '#ff4d4f' }}
-                />
-              </Col>
-              <Col xs={12} sm={8}>
-                <Statistic
-                  title={<span className="text-gray-400">Safe</span>}
-                  value={scanResults.totalDependencies - scanResults.vulnerableDependencies}
-                  valueStyle={{ color: '#52c41a' }}
-                />
-              </Col>
-            </Row>
-          </Card>
-        )}
-      </div>
-
-      <Modal
-        title="🔒 Select Vulnerabilities to Track"
-        open={isModalVisible}
-        width={900}
-        onOk={handleTrackVulnerabilities}
-        onCancel={() => setIsModalVisible(false)}
-        okText="Track Selected"
-        cancelText="Cancel"
-        okButtonProps={{ loading }}
-      >
-        {!scanResults || scanResults.results.length === 0 ? (
-          <Empty description="No vulnerabilities found" />
-        ) : (
-          <div className="space-y-6 max-h-96 overflow-y-auto">
-            {scanResults.results
-              .filter((dep) => dep.hasVulnerability)
-              .map((dep) => (
-                <div key={dep.dependencyId} className="border border-gray-300 rounded p-4">
-                  <h3 className="font-bold text-lg mb-3">
-                    📦 {dep.groupId}:{dep.artifactId}:{dep.version}
-                  </h3>
-                  <Table
-                    columns={vulnerabilityColumns}
-                    dataSource={dep.vulnerabilities}
-                    rowKey={(record) => `${record.dependencyId}-${record.vulnerabilityId}`}
-                    pagination={false}
-                    size="small"
-                  />
-                </div>
-              ))}
-          </div>
-        )}
-      </Modal>
-    </div>
-  );
+                <Row gutter={[16, 16]}>
+                    <Col span={8}>
+                        <Button
+                            type="primary"
+                            icon={<UserOutlined />}
+                            block
+                            onClick={() => navigate('/admin/users')}
+                        >
+                            Manage Users
+                        </Button>
+                    </Col>
+                    <Col span={8}>
+                        <Button
+                            type="primary"
+                            icon={<BugOutlined />}
+                            block
+                            onClick={() => navigate('/vulnerabilities')}
+                        >
+                            View Vulnerabilities
+                        </Button>
+                    </Col>
+                    <Col span={8}>
+                        <Button
+                            type="primary"
+                            icon={<SearchOutlined />}
+                            block
+                            onClick={() => navigate('/cve-search')}
+                        >
+                            CVE Search
+                        </Button>
+                    </Col>
+                </Row>
+            </Content>
+        </Layout>
+    );
 };
 

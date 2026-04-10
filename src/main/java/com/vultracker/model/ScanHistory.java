@@ -24,9 +24,8 @@ public class ScanHistory {
     @JoinColumn(name = "user_id", nullable = false)
     private AppUser user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "project_id")
-    private Project project;
+    @Column(name = "project_id")
+    private Long projectId;
 
     @Column(name = "total_dependencies", nullable = false)
     private Integer totalDependencies;
@@ -42,4 +41,3 @@ public class ScanHistory {
         scannedAt = LocalDateTime.now();
     }
 }
-

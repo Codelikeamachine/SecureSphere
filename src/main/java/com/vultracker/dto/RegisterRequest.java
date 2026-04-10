@@ -3,26 +3,53 @@ package com.vultracker.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import java.util.Set;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class RegisterRequest {
-    @NotBlank(message = "Username is required")
-    @Size(min = 2, max = 100, message = "Username must be between 2 and 100 characters")
+    @NotBlank
+    @Size(min = 3, max = 20)
     private String username;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email must be valid")
+    @NotBlank
+    @Size(max = 50)
+    @Email
     private String email;
 
-    @NotBlank(message = "Password is required")
-    @Size(min = 4, max = 128, message = "Password must be between 4 and 128 characters")
-    private String password;
-}
+    private Set<String> role;
 
+    @NotBlank
+    @Size(min = 6, max = 40)
+    private String password;
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public Set<String> getRole() {
+        return this.role;
+    }
+
+    public void setRole(Set<String> role) {
+        this.role = role;
+    }
+}

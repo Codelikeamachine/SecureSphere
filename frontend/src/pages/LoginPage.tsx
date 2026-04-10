@@ -183,9 +183,9 @@ export const LoginPage: React.FC = () => {
 
             {/* Demo Credentials */}
             <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <p className="text-sm text-blue-900 font-semibold mb-2">Demo Credentials:</p>
-              <p className="text-sm text-blue-800">Username: <code>demo</code></p>
-              <p className="text-sm text-blue-800">Password: <code>demo</code></p>
+              <p className="text-sm text-blue-900 font-semibold mb-2">First Login Credentials:</p>
+              <p className="text-sm text-blue-800">Super Admin Username: <code>sa</code></p>
+              <p className="text-sm text-blue-800">Super Admin Password: <code>1234</code></p>
             </div>
           </Card>
         </Col>
