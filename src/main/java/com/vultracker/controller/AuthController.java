@@ -63,10 +63,10 @@ public class AuthController {
     @Autowired
     RefreshTokenRepository refreshTokenRepository;
 
-    @Value("${app.auth.cookie.secure}")
+    @Value("${app.auth.cookie-secure:${app.auth.cookie.secure:false}}")
     private boolean appAuthCookieSecure;
 
-    @Value("${app.auth.refresh-token.ttl-hours}")
+    @Value("${app.auth.refresh-token-ttl-hours:${app.auth.refresh-token.ttl-hours:168}}")
     private long refreshTokenTtlHours;
 
     @PostMapping("/login")

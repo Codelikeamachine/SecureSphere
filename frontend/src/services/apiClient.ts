@@ -18,7 +18,7 @@ apiClient.interceptors.request.use(
 );
 
 apiClient.interceptors.response.use(
-  (response) >= response,
+  (response) => response,
   async (error) => {
     const originalRequest = error.config;
     const requestUrl = String(originalRequest?.url ?? '');
@@ -34,7 +34,7 @@ apiClient.interceptors.response.use(
         const newToken = refreshResponse.data.token;
         const { updateToken } = getSession();
         updateToken(newToken);
-        originalRequest.headers.Authorization = `Bearer ${newToken}�;
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
         clearSession();

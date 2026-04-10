@@ -10,17 +10,21 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
 public class JwtUtils {
     private static final Logger logger = LoggerFactory.getLogger(JwtUtils.class);
 
-    @Value("${vultracker.app.jwtSecret}")
+    @Value("${app.jwt.secret:${vultracker.app.jwtSecret:}}")
     private String jwtSecret;
 
-    @Value("${vultracker.app.jwtExpirationMs}")
-    private int jwtExpirationMs;
+    @Value("${app.jwt.access-token-ttl-seconds:0}")
+    private long accessTokenTtlSeconds;
+
+    @Value("${vultracker.app.jwtExpirationMs:0}")
+    private long legacyJwtExpirationMs;
 
     public String generateJwtToken(Authentication authentication) {
 
@@ -29,7 +33,7 @@ public class JwtUtils {
         return Jwts.builder()
                 .setSubject((userPrincipal.getUsername()))
                 .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
+                .setExpiration(new Date((new Date()).getTime() + resolveExpirationMs()))
                 .signWith(key(), SignatureAlgorithm.HS256)
                 .compact();
     }
@@ -38,13 +42,31 @@ public class JwtUtils {
         return Jwts.builder()
                 .setSubject(username)
                 .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
+                .setExpiration(new Date((new Date()).getTime() + resolveExpirationMs()))
                 .signWith(key(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
+    private long resolveExpirationMs() {
+        if (accessTokenTtlSeconds > 0) {
+            return accessTokenTtlSeconds * 1000L;
+        }
+        if (legacyJwtExpirationMs > 0) {
+            return legacyJwtExpirationMs;
+        }
+        return 900_000L;
+    }
+
     private SecretKey key() {
-        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException("JWT secret is not configured");
+        }
+
+        try {
+            return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+        } catch (IllegalArgumentException ex) {
+            return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     public boolean validateJwtToken(String authToken) {
