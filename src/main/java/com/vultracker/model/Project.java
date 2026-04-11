@@ -25,7 +25,7 @@ public class Project {
     @Column(nullable = false, unique = true)
     private String name;
 
-    
+    @Lob
     private String description;
 
     @Column(name = "created_at", nullable = false, updatable = false)

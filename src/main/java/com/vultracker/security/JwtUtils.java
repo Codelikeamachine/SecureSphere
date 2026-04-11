@@ -64,7 +64,7 @@ public class JwtUtils {
 
         try {
             return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
-        } catch (IllegalArgumentException ex) {
+        } catch (RuntimeException ex) {
             return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         }
     }

@@ -27,10 +27,10 @@ public class AuditLog {
     @Column(nullable = false, length = 255)
     private String action;
 
-    
+    @Lob
     private String details;
 
-    @Column(name = "timestamp", nullable = false)
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime timestamp;
 
     @PrePersist

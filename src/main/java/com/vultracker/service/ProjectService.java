@@ -28,17 +28,19 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public List<ProjectDTO> listProjects(AppUser user) {
+        AppUser managedUser = requireManagedUser(user);
         List<Project> projects;
-        if (user.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN)) {
+        if (managedUser.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN)) {
             projects = projectRepository.findAllByOrderByCreatedAtDesc();
         } else {
-            projects = user.getProjects().stream().toList();
+            projects = managedUser.getProjects().stream().toList();
         }
         return projects.stream().map(this::toDto).toList();
     }
 
     @Transactional
     public ProjectDTO createProject(AppUser user, ProjectRequest request) {
+        AppUser managedUser = requireManagedUser(user);
         String normalizedName = request.getName().trim();
         if (projectRepository.existsByNameIgnoreCase(normalizedName)) {
             throw new ConflictException("Project name already exists");
@@ -50,18 +52,19 @@ public class ProjectService {
                 .build());
 
         // Add the creator to the project
-        user.getProjects().add(project);
-        appUserRepository.save(user);
+        managedUser.getProjects().add(project);
+        appUserRepository.save(managedUser);
 
         return toDto(project);
     }
 
     @Transactional(readOnly = true)
     public Project getProjectOrThrow(AppUser user, Long projectId) {
+        AppUser managedUser = requireManagedUser(user);
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        if (user.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN) ||
-            user.getProjects().contains(project)) {
+        if (managedUser.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN) ||
+            managedUser.getProjects().contains(project)) {
             return project;
         }
         throw new ResourceNotFoundException("Project not found");
@@ -69,16 +72,24 @@ public class ProjectService {
 
     @Transactional
     public void assignUserToProject(AppUser actor, AppUser targetUser, Long projectId) {
-        if (!actor.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN)) {
+        AppUser managedActor = requireManagedUser(actor);
+        AppUser managedTargetUser = requireManagedUser(targetUser);
+
+        if (!managedActor.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN)) {
             throw new AuthenticationException("Only admins can assign projects");
         }
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
 
-        if (!targetUser.getProjects().contains(project)) {
-            targetUser.getProjects().add(project);
-            appUserRepository.save(targetUser);
+        if (!managedTargetUser.getProjects().contains(project)) {
+            managedTargetUser.getProjects().add(project);
+            appUserRepository.save(managedTargetUser);
         }
+    }
+
+    private AppUser requireManagedUser(AppUser user) {
+        return appUserRepository.findById(user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private ProjectDTO toDto(Project project) {

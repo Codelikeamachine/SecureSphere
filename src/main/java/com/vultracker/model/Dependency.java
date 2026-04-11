@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "dependencies", uniqueConstraints = {
+@Table(name = "dependency", uniqueConstraints = {
     @UniqueConstraint(columnNames = {"group_id", "artifact_id", "version"})
 })
 @Data

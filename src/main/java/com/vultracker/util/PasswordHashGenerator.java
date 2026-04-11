@@ -10,7 +10,7 @@ public class PasswordHashGenerator {
     public static void main(String[] args) {
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(10);
         
-        String password = "admin";
+        String password = args.length > 0 ? args[0] : "admin";
         String hash = encoder.encode(password);
         
         System.out.println("Password: " + password);
