@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Form, Input, Button, message, Row, Col, Spin, Alert } from 'antd';
+import { Card, Form, Input, Button, message, Row, Col, Alert } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
@@ -18,7 +18,7 @@ export const LoginPage: React.FC = () => {
       try {
         const session = JSON.parse(token);
         if (session.token) {
-          navigate('/dashboard');
+          navigate(session.passwordSetupRequired ? '/first-login-password' : '/dashboard');
         }
       } catch (e) {
         // Invalid session, continue to login
@@ -36,20 +36,20 @@ export const LoginPage: React.FC = () => {
         password: values.password,
       });
 
-      const { accessToken, username, role, passwordSetupRequired } = response.data;
+      const { accessToken, username, roles, passwordSetupRequired } = response.data;
 
-      if (passwordSetupRequired) {
-        message.info('Set your password to continue');
-        navigate(`/first-login-password?username=${encodeURIComponent(username)}`);
-        return;
-      }
-
-      // Store session
       setSession({
         token: accessToken,
         username,
-        role,
+        roles: roles ?? [],
+        passwordSetupRequired: Boolean(passwordSetupRequired),
       });
+
+      if (passwordSetupRequired) {
+        message.info('Set your password to continue');
+        navigate('/first-login-password');
+        return;
+      }
 
       message.success(`Welcome, ${username}!`);
       navigate('/dashboard');
@@ -185,7 +185,7 @@ export const LoginPage: React.FC = () => {
             <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
               <p className="text-sm text-blue-900 font-semibold mb-2">First Login Credentials:</p>
               <p className="text-sm text-blue-800">Super Admin Username: <code>sa</code></p>
-              <p className="text-sm text-blue-800">Super Admin Password: <code>1234</code></p>
+              <p className="text-sm text-blue-800">Use the temporary password sent to your email.</p>
             </div>
           </Card>
         </Col>

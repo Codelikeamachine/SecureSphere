@@ -15,6 +15,7 @@ import com.vultracker.repository.RoleRepository;
 import com.vultracker.security.JwtUtils;
 import com.vultracker.security.UserDetailsImpl;
 import com.vultracker.service.RefreshTokenService;
+import com.vultracker.service.RegOnboardingService;
 import com.vultracker.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,10 +33,9 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.HashSet;
+
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
@@ -62,6 +62,9 @@ public class AuthController {
 
     @Autowired
     RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    RegOnboardingService regOnboardingService;
 
     @Value("${app.auth.cookie-secure:${app.auth.cookie.secure:false}}")
     private boolean appAuthCookieSecure;
@@ -118,7 +121,9 @@ public class AuthController {
         AppUser user = new AppUser();
         user.setUsername(registerRequest.getUsername());
         user.setEmail(registerRequest.getEmail());
-        user.setPasswordHash(encoder.encode(registerRequest.getPassword()));
+        String temporaryPassword = regOnboardingService.issueTemporaryPassword(user);
+        user.setPasswordHash(encoder.encode(temporaryPassword));
+        user.setPasswordSetupRequired(true);
         user.setRole(Role.VIEWER);
 
         UserRole viewerRole = roleRepository.findByName(Role.VIEWER)
@@ -127,7 +132,7 @@ public class AuthController {
 
         userRepository.save(user);
 
-        return ResponseEntity.ok(new MessageResponse("User registered successfully!"));
+        return ResponseEntity.ok(new MessageResponse("User registered successfully. A temporary password has been sent to email."));
     }
 
     @PostMapping("/refresh")
@@ -187,6 +192,9 @@ public class AuthController {
 
     @PostMapping("/set-password")
     public ResponseEntity<?> setPassword(@Valid @RequestBody FirstLoginPasswordRequest setPasswordRequest, @AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(401).body(new MessageResponse("Authentication required"));
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         if (!user.isPasswordSetupRequired()) {
             return ResponseEntity.badRequest().body(new MessageResponse("Password already set"));
@@ -198,15 +206,8 @@ public class AuthController {
     }
 
     @PostMapping("/first-login-password")
-    public ResponseEntity<?> firstLoginPassword(@Valid @RequestBody FirstLoginPasswordRequest request) {
-        AppUser user = userRepository.findByUsername(request.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        if (!user.isPasswordSetupRequired()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Password already set"));
-        }
-        user.setPasswordHash(encoder.encode(request.getPassword()));
-        user.setPasswordSetupRequired(false);
-        userRepository.save(user);
-        return ResponseEntity.ok(new JwtResponse(null, user.getId(), user.getUsername(), user.getEmail(), null, false));
+    public ResponseEntity<?> firstLoginPassword(@Valid @RequestBody FirstLoginPasswordRequest request, @AuthenticationPrincipal UserDetails userDetails) {
+        return setPassword(request, userDetails);
     }
 
     @GetMapping("/validate")

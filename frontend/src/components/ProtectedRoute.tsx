@@ -7,10 +7,14 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { token } = useSession();
+  const { token, passwordSetupRequired } = useSession();
 
   if (!token) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (passwordSetupRequired) {
+    return <Navigate to="/first-login-password" replace />;
   }
 
   return <>{children}</>;

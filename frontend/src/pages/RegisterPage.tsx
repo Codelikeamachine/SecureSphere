@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, message, Row, Col, Alert } from 'antd';
-import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons';
+import { UserOutlined, MailOutlined } from '@ant-design/icons';
 import { useNavigate, Link } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 
@@ -13,15 +13,8 @@ export const RegisterPage: React.FC = () => {
   const onFinish = async (values: {
     username: string;
     email: string;
-    password: string;
-    confirmPassword: string;
   }) => {
     setError(null);
-
-    if (values.password !== values.confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
 
     setLoading(true);
 
@@ -29,10 +22,9 @@ export const RegisterPage: React.FC = () => {
       await apiClient.post('/api/v1/auth/register', {
         username: values.username,
         email: values.email,
-        password: values.password,
       });
 
-      message.success('Registration successful! Please login.');
+      message.success('Registration successful! Check your email for a temporary password.');
       navigate('/login');
     } catch (error: any) {
       const errorMsg = error.response?.data?.message || 'Registration failed. Please try again.';
@@ -105,7 +97,7 @@ export const RegisterPage: React.FC = () => {
                 name="username"
                 rules={[
                   { required: true, message: 'Username is required' },
-                  { min: 2, message: 'Username must be at least 2 characters' },
+                  { min: 3, message: 'Username must be at least 3 characters' },
                   { max: 50, message: 'Username must be less than 50 characters' },
                 ]}
               >
@@ -132,34 +124,12 @@ export const RegisterPage: React.FC = () => {
                 />
               </Form.Item>
 
-              <Form.Item
-                label="Password"
-                name="password"
-                rules={[
-                  { required: true, message: 'Password is required' },
-                  { min: 4, message: 'Password must be at least 4 characters' },
-                ]}
-              >
-                <Input.Password
-                  prefix={<LockOutlined />}
-                  placeholder="Enter password (min 4 chars)"
-                  size="large"
-                />
-              </Form.Item>
-
-              <Form.Item
-                label="Confirm Password"
-                name="confirmPassword"
-                rules={[
-                  { required: true, message: 'Please confirm password' },
-                ]}
-              >
-                <Input.Password
-                  prefix={<LockOutlined />}
-                  placeholder="Confirm password"
-                  size="large"
-                />
-              </Form.Item>
+              <Alert
+                type="info"
+                showIcon
+                className="mb-4"
+                message="After registration, a temporary password will be sent to your email."
+              />
 
               <Form.Item>
                 <Button

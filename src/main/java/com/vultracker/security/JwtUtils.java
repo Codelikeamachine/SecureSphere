@@ -28,23 +28,34 @@ public class JwtUtils {
 
     public String generateJwtToken(Authentication authentication) {
 
-        UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
-
-        return Jwts.builder()
-                .setSubject((userPrincipal.getUsername()))
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + resolveExpirationMs()))
-                .signWith(key(), SignatureAlgorithm.HS256)
-                .compact();
+        try {
+            UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
+            return Jwts.builder()
+                    .setSubject((userPrincipal.getUsername()))
+                    .setIssuedAt(new Date())
+                    .setExpiration(new Date((new Date()).getTime() + resolveExpirationMs()))
+                    .signWith(key(), SignatureAlgorithm.HS256)
+                    .compact();
+        }
+        catch (Exception e) {
+            logger.error("Error generating JWT token: {}", e.getMessage());
+            throw new RuntimeException("Failed to generate JWT token", e);
+        }
     }
 
     public String generateTokenFromUsername(String username) {
-        return Jwts.builder()
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + resolveExpirationMs()))
-                .signWith(key(), SignatureAlgorithm.HS256)
-                .compact();
+        try {
+            return Jwts.builder()
+                    .setSubject(username)
+                    .setIssuedAt(new Date())
+                    .setExpiration(new Date((new Date()).getTime() + resolveExpirationMs()))
+                    .signWith(key(), SignatureAlgorithm.HS256)
+                    .compact();
+        }
+        catch (Exception e) {
+            logger.error("Error generating JWT token: {}", e.getMessage());
+        }
+        return null;
     }
 
     private long resolveExpirationMs() {

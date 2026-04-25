@@ -11,8 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class FirstLoginPasswordRequest {
 
-    @NotBlank(message = "Username is required")
-    @Size(min = 2, max = 100, message = "Username must be between 2 and 100 characters")
     private String username;
 
     @NotBlank(message = "Password is required")

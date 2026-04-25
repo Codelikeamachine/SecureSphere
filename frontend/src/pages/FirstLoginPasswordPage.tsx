@@ -1,19 +1,27 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, message } from 'antd';
-import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { LockOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
-import { setSession } from '../hooks/useSession';
+import { setSession, useSession } from '../hooks/useSession';
 
 export const FirstLoginPasswordPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const session = useSession();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const username = useMemo(() => searchParams.get('username') ?? '', [searchParams]);
+  useEffect(() => {
+    if (!session.token) {
+      navigate('/login', { replace: true });
+      return;
+    }
+    if (!session.passwordSetupRequired) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [navigate, session.passwordSetupRequired, session.token]);
 
-  const onFinish = async (values: { username: string; password: string; confirmPassword: string }) => {
+  const onFinish = async (values: { password: string; confirmPassword: string }) => {
     if (values.password !== values.confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -22,13 +30,16 @@ export const FirstLoginPasswordPage: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      const response = await apiClient.post('/api/v1/auth/first-login-password', {
-        username: values.username,
+      await apiClient.post('/api/v1/auth/set-password', {
         password: values.password,
       });
 
-      const { accessToken, username: responseUsername, role } = response.data;
-      setSession({ token: accessToken, username: responseUsername, role });
+      setSession({
+        token: session.token,
+        username: session.username,
+        roles: session.roles,
+        passwordSetupRequired: false,
+      });
       message.success('Password set successfully');
       navigate('/dashboard');
     } catch (err: any) {
@@ -46,20 +57,9 @@ export const FirstLoginPasswordPage: React.FC = () => {
         {error && <Alert type="error" message={error} showIcon className="mb-4" />}
         <Form
           layout="vertical"
-          initialValues={{ username }}
           onFinish={onFinish}
           disabled={loading}
         >
-          <Form.Item
-            label="Username"
-            name="username"
-            rules={[
-              { required: true, message: 'Username is required' },
-              { min: 2, message: 'Username must be at least 2 characters' },
-            ]}
-          >
-            <Input prefix={<UserOutlined />} />
-          </Form.Item>
 
           <Form.Item
             label="New Password"

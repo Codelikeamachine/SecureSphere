@@ -41,5 +41,14 @@ public class Constants {
     // Pagination
     public static final int DEFAULT_PAGE_SIZE = 20;
     public static final int MAX_PAGE_SIZE = 100;
+
+    // Regarding Mails
+    public static final String EMAIL_DELIVERY_FAILED = "Mail sending failed";
+    public static final String TEMP_PASSWORD_GENERATION_FAILED = "TEMP_PASSWORD_GENERATION_FAILED";
+    public static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$%";
+    public static final String PASSWORD_RESET_FAILED = "Password reset failed";
+    public static final String PASSWORD_RESET_SUCCESS = "Password reset successful";
+    public static final String PASSWORD_SETUP_REQUIRED = "Password setup is required. Please set up your password to continue.";
+    public static final String PASSWORD_SETUP_SUCCESS = "Password setup successful";
 }
 

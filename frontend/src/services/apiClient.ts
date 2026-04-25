@@ -25,13 +25,19 @@ apiClient.interceptors.response.use(
     const isAuthEndpoint =
       requestUrl.includes('/auth/login') ||
       requestUrl.includes('/auth/refresh') ||
-      requestUrl.includes('/auth/first-login-password');
+      requestUrl.includes('/auth/first-login-password') ||
+      requestUrl.includes('/auth/set-password');
+
+    if (error.response?.status === 403 && error.response?.data?.message === 'PASSWORD_SETUP_REQUIRED') {
+      window.location.href = '/first-login-password';
+      return Promise.reject(error);
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
         const refreshResponse = await apiClient.post('/api/v1/auth/refresh');
-        const newToken = refreshResponse.data.token;
+        const newToken = refreshResponse.data.accessToken;
         const { updateToken } = getSession();
         updateToken(newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
