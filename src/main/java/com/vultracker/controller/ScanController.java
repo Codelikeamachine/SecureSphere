@@ -8,6 +8,7 @@ import com.vultracker.model.AppUser;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.service.PomScannerService;
 import com.vultracker.service.VulnerabilityTrackingService;
+import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
 import org.dom4j.DocumentException;
@@ -40,7 +41,7 @@ public class ScanController {
                                        @RequestParam("projectId") Long projectId)
             throws IOException, DocumentException {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         List<DependencyInputDTO> dependencies = pomScannerService.extractDependencies(file.getInputStream());
@@ -51,7 +52,7 @@ public class ScanController {
     public ScanResultsResponse scanManual(@AuthenticationPrincipal UserDetails userDetails,
                                           @Valid @RequestBody ManualScanRequest request) {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return buildResponse(user, request.getProjectId(), request.getDependencies());

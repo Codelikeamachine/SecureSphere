@@ -28,7 +28,13 @@ apiClient.interceptors.response.use(
       requestUrl.includes('/auth/first-login-password') ||
       requestUrl.includes('/auth/set-password');
 
-    if (error.response?.status === 403 && error.response?.data?.message === 'PASSWORD_SETUP_REQUIRED') {
+    const errorCode = error.response?.data?.errorCode;
+    const errorMessage = error.response?.data?.message;
+
+    if (
+      error.response?.status === 403 &&
+      (errorCode === 'PASSWORD_SETUP_REQUIRED' || errorMessage === 'PASSWORD_SETUP_REQUIRED')
+    ) {
       window.location.href = '/first-login-password';
       return Promise.reject(error);
     }
@@ -39,7 +45,9 @@ apiClient.interceptors.response.use(
         const refreshResponse = await apiClient.post('/api/v1/auth/refresh');
         const newToken = refreshResponse.data?.accessToken;
         if (!newToken) {
-          throw new Error('No access token in refresh response');
+          clearSession();
+          window.location.href = '/login';
+          return Promise.reject(new Error('No access token in refresh response'));
         }
         const { updateToken } = getSession();
         updateToken(newToken);

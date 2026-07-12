@@ -4,6 +4,7 @@ import com.vultracker.model.Notification;
 import com.vultracker.model.AppUser;
 import com.vultracker.repository.NotificationRepository;
 import com.vultracker.repository.AppUserRepository;
+import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -28,7 +29,7 @@ public class NotificationController {
     @GetMapping
     public List<Notification> list(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return notificationRepository.findTop20ByUserOrderByCreatedAtDesc(user);
@@ -37,7 +38,7 @@ public class NotificationController {
     @PostMapping("/{id}/read")
     public Map<String, String> markAsRead(@AuthenticationPrincipal UserDetails userDetails, @PathVariable Long id) {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Notification notification = notificationRepository.findByIdAndUser(id, user)

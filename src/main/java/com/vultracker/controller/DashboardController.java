@@ -4,6 +4,7 @@ import com.vultracker.dto.DashboardSummaryDTO;
 import com.vultracker.model.AppUser;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.service.VulnerabilityTrackingService;
+import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -25,7 +26,7 @@ public class DashboardController {
     @GetMapping("/summary")
     public DashboardSummaryDTO getSummary(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return trackingService.getDashboardSummary(user);

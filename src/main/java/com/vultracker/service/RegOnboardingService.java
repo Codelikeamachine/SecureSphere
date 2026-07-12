@@ -36,12 +36,12 @@ public class RegOnboardingService {
 
     public String issueTemporaryPassword(AppUser user) {
         try {
-        String temporaryPassword = generateTemporaryPassword();
-        sendTemporaryPasswordEmail(user, temporaryPassword);
-        return temporaryPassword;
+            String temporaryPassword = generateTemporaryPassword();
+            sendTemporaryPasswordEmail(user, temporaryPassword);
+            return temporaryPassword;
+        } catch (MailException e) {
+            throw new ValidationException("Unable to deliver temporary password email", EMAIL_DELIVERY_FAILED);
         }
-        catch (MailException e){
-        throw new ValidationException("Unable to generate temporary password", TEMP_PASSWORD_GENERATION_FAILED);}
     }
 
     private String generateTemporaryPassword() {
@@ -54,7 +54,7 @@ public class RegOnboardingService {
             }
             return generated.toString();
         } catch (Exception e) {
-            throw new ValidationException("Unable to generate temporary password", e.getMessage());
+            throw new ValidationException("Unable to generate temporary password", TEMP_PASSWORD_GENERATION_FAILED);
         }
     }
 

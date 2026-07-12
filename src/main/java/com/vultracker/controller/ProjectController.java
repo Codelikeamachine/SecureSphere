@@ -5,6 +5,7 @@ import com.vultracker.dto.ProjectRequest;
 import com.vultracker.model.AppUser;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.service.ProjectService;
+import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,7 +30,7 @@ public class ProjectController {
     @GetMapping
     public List<ProjectDTO> list(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return projectService.listProjects(user);
@@ -38,7 +39,7 @@ public class ProjectController {
     @PostMapping
     public ProjectDTO create(@AuthenticationPrincipal UserDetails userDetails, @Valid @RequestBody ProjectRequest request) {
         if (userDetails == null) {
-            throw new ResourceNotFoundException("User not authenticated");
+            throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return projectService.createProject(user, request);
