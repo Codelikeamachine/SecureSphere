@@ -98,6 +98,11 @@ public class JwtUtils {
     }
 
     public String getUserNameFromJwtToken(String token) {
-        return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload().getSubject();
+        try {
+            return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload().getSubject();
+        } catch (JwtException e) {
+            logger.error("Error extracting username from JWT: {}", e.getMessage());
+            throw new RuntimeException("Failed to extract username from JWT", e);
+        }
     }
 }

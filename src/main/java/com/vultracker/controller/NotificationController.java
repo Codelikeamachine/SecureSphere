@@ -27,12 +27,18 @@ public class NotificationController {
 
     @GetMapping
     public List<Notification> list(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return notificationRepository.findTop20ByUserOrderByCreatedAtDesc(user);
     }
 
     @PostMapping("/{id}/read")
     public Map<String, String> markAsRead(@AuthenticationPrincipal UserDetails userDetails, @PathVariable Long id) {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Notification notification = notificationRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));

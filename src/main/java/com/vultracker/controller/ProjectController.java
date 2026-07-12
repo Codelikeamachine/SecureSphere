@@ -28,12 +28,18 @@ public class ProjectController {
 
     @GetMapping
     public List<ProjectDTO> list(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return projectService.listProjects(user);
     }
 
     @PostMapping
     public ProjectDTO create(@AuthenticationPrincipal UserDetails userDetails, @Valid @RequestBody ProjectRequest request) {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return projectService.createProject(user, request);
     }

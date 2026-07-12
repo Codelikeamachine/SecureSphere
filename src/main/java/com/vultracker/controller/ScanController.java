@@ -39,6 +39,9 @@ public class ScanController {
                                        @RequestParam("file") MultipartFile file,
                                        @RequestParam("projectId") Long projectId)
             throws IOException, DocumentException {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         List<DependencyInputDTO> dependencies = pomScannerService.extractDependencies(file.getInputStream());
         return buildResponse(user, projectId, dependencies);
@@ -47,6 +50,9 @@ public class ScanController {
     @PostMapping("/manual")
     public ScanResultsResponse scanManual(@AuthenticationPrincipal UserDetails userDetails,
                                           @Valid @RequestBody ManualScanRequest request) {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return buildResponse(user, request.getProjectId(), request.getDependencies());
     }

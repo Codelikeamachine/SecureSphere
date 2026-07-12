@@ -33,27 +33,32 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         try {
             String jwt = parseJwt(request);
             if (jwt != null && jwtUtils.validateJwtToken(jwt)) {
-                String username = jwtUtils.getUserNameFromJwtToken(jwt);
+                try {
+                    String username = jwtUtils.getUserNameFromJwtToken(jwt);
+                    UserDetailsImpl userDetails = (UserDetailsImpl) userDetailsService.loadUserByUsername(username);
 
-                UserDetailsImpl userDetails = (UserDetailsImpl) userDetailsService.loadUserByUsername(username);
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                if (userDetails.isPasswordSetupRequired() && !isPasswordSetupAllowedPath(request)) {
-                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    response.setContentType("application/json");
-                    response.getWriter().write(new ObjectMapper().writeValueAsString(PASSWORD_SETUP_REQUIRED));
-                    return;
+                    if (userDetails != null && userDetails.isPasswordSetupRequired() && !isPasswordSetupAllowedPath(request)) {
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json");
+                        response.getWriter().write(new ObjectMapper().writeValueAsString(PASSWORD_SETUP_REQUIRED));
+                        return;
+                    }
+                } catch (Exception e) {
+                    logger.error("Cannot set user authentication: {}", e.getMessage());
+                    SecurityContextHolder.clearContext();
                 }
             }
         } catch (Exception e) {
-            logger.error("Cannot set user authentication", e);
+            logger.error("Error in authentication filter: {}", e.getMessage());
         }
 
         filterChain.doFilter(request, response);

@@ -212,6 +212,9 @@ public class AuthController {
 
     @GetMapping("/validate")
     public ResponseEntity<?> validateToken(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(401).body(new MessageResponse("Not authenticated"));
+        }
         return ResponseEntity.ok(Map.of("valid", true, "username", userDetails.getUsername()));
     }
 }

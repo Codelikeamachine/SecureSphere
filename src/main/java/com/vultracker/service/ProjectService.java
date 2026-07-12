@@ -30,7 +30,7 @@ public class ProjectService {
     public List<ProjectDTO> listProjects(AppUser user) {
         AppUser managedUser = requireManagedUser(user);
         List<Project> projects;
-        if (managedUser.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN)) {
+        if (managedUser.getRoles().stream().anyMatch(role -> role.getName().equals(Role.ADMIN))) {
             projects = projectRepository.findAllByOrderByCreatedAtDesc();
         } else {
             projects = managedUser.getProjects().stream().toList();
@@ -75,7 +75,7 @@ public class ProjectService {
         AppUser managedActor = requireManagedUser(actor);
         AppUser managedTargetUser = requireManagedUser(targetUser);
 
-        if (!managedActor.getRoles().stream().anyMatch(role -> role.getName() == Role.ADMIN)) {
+        if (!managedActor.getRoles().stream().anyMatch(role -> role.getName().equals(Role.ADMIN))) {
             throw new AuthenticationException("Only admins can assign projects");
         }
         Project project = projectRepository.findById(projectId)

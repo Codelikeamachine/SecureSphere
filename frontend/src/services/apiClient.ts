@@ -37,7 +37,10 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
       try {
         const refreshResponse = await apiClient.post('/api/v1/auth/refresh');
-        const newToken = refreshResponse.data.accessToken;
+        const newToken = refreshResponse.data?.accessToken;
+        if (!newToken) {
+          throw new Error('No access token in refresh response');
+        }
         const { updateToken } = getSession();
         updateToken(newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;

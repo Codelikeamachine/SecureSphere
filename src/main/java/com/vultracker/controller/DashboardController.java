@@ -24,6 +24,9 @@ public class DashboardController {
 
     @GetMapping("/summary")
     public DashboardSummaryDTO getSummary(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            throw new ResourceNotFoundException("User not authenticated");
+        }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return trackingService.getDashboardSummary(user);
     }

@@ -50,6 +50,7 @@ public class RefreshTokenService {
 
     @Transactional
     public void deleteByUserId(Long userId) {
-        refreshTokenRepository.deleteByUser(appUserRepository.findById(userId).orElseThrow());
+        refreshTokenRepository.deleteByUser(appUserRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId)));
     }
 }

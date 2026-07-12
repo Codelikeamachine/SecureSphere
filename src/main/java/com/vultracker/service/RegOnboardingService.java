@@ -45,16 +45,15 @@ public class RegOnboardingService {
     }
 
     private String generateTemporaryPassword() {
-        try{
-        int length = Math.max(8, temporaryPasswordLength);
-        StringBuilder generated = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
-            int index = secureRandom.nextInt(PASSWORD_CHARS.length());
-            generated.append(PASSWORD_CHARS.charAt(index));
-        }
-        return generated.toString();
-        }
-        catch (Exception e){
+        try {
+            int length = Math.max(8, temporaryPasswordLength);
+            StringBuilder generated = new StringBuilder(length);
+            for (int i = 0; i < length; i++) {
+                int index = secureRandom.nextInt(PASSWORD_CHARS.length());
+                generated.append(PASSWORD_CHARS.charAt(index));
+            }
+            return generated.toString();
+        } catch (Exception e) {
             throw new ValidationException("Unable to generate temporary password", e.getMessage());
         }
     }
