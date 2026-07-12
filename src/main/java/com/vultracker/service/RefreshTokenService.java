@@ -1,6 +1,6 @@
 package com.vultracker.service;
 
-import com.vultracker.model.AppUser;
+import com.vultracker.exception.AuthenticationException;
 import com.vultracker.model.RefreshToken;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.repository.RefreshTokenRepository;
@@ -43,14 +43,8 @@ public class RefreshTokenService {
     public RefreshToken verifyExpiration(RefreshToken token) {
         if (token.getExpiresAt().isBefore(Instant.now())) {
             refreshTokenRepository.delete(token);
-            throw new RuntimeException("Refresh token was expired. Please make a new signin request");
+            throw new AuthenticationException("Refresh token was expired. Please sign in again");
         }
         return token;
-    }
-
-    @Transactional
-    public void deleteByUserId(Long userId) {
-        refreshTokenRepository.deleteByUser(appUserRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId)));
     }
 }

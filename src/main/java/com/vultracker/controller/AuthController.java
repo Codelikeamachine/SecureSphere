@@ -12,6 +12,8 @@ import com.vultracker.model.RefreshToken;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.repository.RefreshTokenRepository;
 import com.vultracker.repository.RoleRepository;
+import com.vultracker.exception.AuthenticationException;
+import com.vultracker.exception.ConflictException;
 import com.vultracker.security.JwtUtils;
 import com.vultracker.security.UserDetailsImpl;
 import com.vultracker.service.RefreshTokenService;
@@ -127,7 +129,7 @@ public class AuthController {
         user.setRole(Role.VIEWER);
 
         UserRole viewerRole = roleRepository.findByName(Role.VIEWER)
-                .orElseThrow(() -> new RuntimeException("Error: Role is not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Role is not found"));
         user.getRoles().add(viewerRole);
 
         userRepository.save(user);
@@ -148,7 +150,7 @@ public class AuthController {
             }
         }
         if (refreshTokenStr == null) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Refresh token is missing"));
+            throw new AuthenticationException("Refresh token is missing");
         }
 
         return refreshTokenService.findByToken(refreshTokenStr)
@@ -158,7 +160,7 @@ public class AuthController {
                     String token = jwtUtils.generateTokenFromUsername(user.getUsername());
                     return ResponseEntity.ok(new JwtResponse(token, user.getId(), user.getUsername(), user.getEmail(), null, user.isPasswordSetupRequired()));
                 })
-                .orElseThrow(() -> new RuntimeException("Refresh token is not in database!"));
+                .orElseThrow(() -> new AuthenticationException("Refresh token is not recognized"));
     }
 
     @PostMapping("/signout")
@@ -193,11 +195,11 @@ public class AuthController {
     @PostMapping("/set-password")
     public ResponseEntity<?> setPassword(@Valid @RequestBody FirstLoginPasswordRequest setPasswordRequest, @AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
-            return ResponseEntity.status(401).body(new MessageResponse("Authentication required"));
+            throw new AuthenticationException("Authentication required");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         if (!user.isPasswordSetupRequired()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Password already set"));
+            throw new ConflictException("Password is already set");
         }
         user.setPasswordHash(encoder.encode(setPasswordRequest.getPassword()));
         user.setPasswordSetupRequired(false);
