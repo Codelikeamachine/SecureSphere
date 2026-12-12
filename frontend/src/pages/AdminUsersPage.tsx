@@ -1,226 +1,141 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Card,
-  Row,
-  Col,
-  Table,
-  Button,
-  Space,
-  Modal,
-  Select,
-  message,
-  Popconfirm,
-  Tag,
-  Empty,
-  Spin,
-} from 'antd';
-import { DeleteOutlined, EditOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, Card, Empty, Select, Table, Tag, Typography, message } from 'antd';
 import apiClient from '../services/apiClient';
 
-interface User {
+const { Text, Title } = Typography;
+
+interface Organization {
   id: number;
+  name: string;
+  role: string;
+}
+
+interface Member {
+  userId: number;
   username: string;
   email: string;
   role: string;
-  status: string;
-  createdAt: string;
 }
 
+const roleColors: Record<string, string> = {
+  OWNER: 'purple',
+  ADMIN: 'blue',
+  SECURITY_ADMIN: 'volcano',
+  SECURITY: 'orange',
+  DEVELOPER: 'cyan',
+  VIEWER: 'default',
+};
+
 export const AdminUsersPage: React.FC = () => {
-  const [users, setUsers] = useState<User[]>([]);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [organizationId, setOrganizationId] = useState<number>();
+  const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [newRole, setNewRole] = useState<string>('');
-  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
-    loadUsers();
+    const loadOrganizations = async () => {
+      try {
+        const response = await apiClient.get<Organization[]>('/api/v1/organizations');
+        setOrganizations(response.data);
+        setOrganizationId(response.data[0]?.id);
+        if (response.data.length === 0) setLoading(false);
+      } catch {
+        message.error('Could not load organization memberships.');
+        setLoading(false);
+      }
+    };
+    void loadOrganizations();
   }, []);
 
-  const loadUsers = async () => {
-    setLoading(true);
-    try {
-      const response = await apiClient.get('/api/admin/users');
-      setUsers(response.data);
-    } catch (error: any) {
-      message.error('Failed to load users');
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (organizationId === undefined) {
+      setMembers([]);
+      return;
     }
-  };
-
-  const handleEditRole = (user: User) => {
-    setSelectedUser(user);
-    setNewRole(user.role);
-    setModalVisible(true);
-  };
-
-  const handleUpdateRole = async () => {
-    if (!selectedUser || !newRole) return;
-
-    setUpdating(true);
-    try {
-      await apiClient.put(`/api/admin/users/${selectedUser.id}/role`, {
-        role: newRole,
-      });
-      message.success('User role updated successfully');
-      setModalVisible(false);
-      loadUsers();
-    } catch (error: any) {
-      message.error('Failed to update user role');
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  const handleDeleteUser = async (userId: number) => {
-    try {
-      await apiClient.delete(`/api/admin/users/${userId}`);
-      message.success('User deleted successfully');
-      loadUsers();
-    } catch (error: any) {
-      message.error('Failed to delete user');
-    }
-  };
+    const loadMembers = async () => {
+      setLoading(true);
+      setMembers([]);
+      try {
+        const response = await apiClient.get<Member[]>(
+          `/api/v1/organizations/${organizationId}/members`,
+        );
+        setMembers(response.data);
+      } catch {
+        setMembers([]);
+        message.error('Could not load members. Your organization role may not have permission.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    void loadMembers();
+  }, [organizationId]);
 
   const columns = [
+    { title: 'Name', dataIndex: 'username', key: 'username' },
+    { title: 'Email', dataIndex: 'email', key: 'email' },
     {
-      title: 'Username',
-      dataIndex: 'username',
-      key: 'username',
-      render: (text: string) => (
-        <div className="flex items-center gap-2">
-          <UserOutlined />
-          <span>{text}</span>
-        </div>
-      ),
-    },
-    {
-      title: 'Email',
-      dataIndex: 'email',
-      key: 'email',
-    },
-    {
-      title: 'Role',
+      title: 'Organization role',
       dataIndex: 'role',
       key: 'role',
-      render: (text: string) => {
-        const colors: Record<string, string> = {
-          ADMIN: 'red',
-          SECURITY: 'orange',
-          DEVELOPER: 'blue',
-          VIEWER: 'cyan',
-        };
-        return <Tag color={colors[text] || 'default'}>{text}</Tag>;
-      },
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      render: (text: string) => (
-        <Tag color={text === 'ACTIVE' ? 'green' : 'red'}>{text}</Tag>
-      ),
-    },
-    {
-      title: 'Created',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      render: (text: string) => new Date(text).toLocaleDateString(),
-    },
-    {
-      title: 'Actions',
-      key: 'actions',
-      render: (_: any, record: User) => (
-        <Space>
-          <Button
-            type="primary"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEditRole(record)}
-          >
-            Edit Role
-          </Button>
-          <Popconfirm
-            title="Delete User"
-            description="Are you sure you want to delete this user?"
-            onConfirm={() => handleDeleteUser(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button danger size="small" icon={<DeleteOutlined />}>
-              Delete
-            </Button>
-          </Popconfirm>
-        </Space>
+      render: (role: string) => (
+        <Tag color={roleColors[role] ?? 'default'}>{role.replace('_', ' ')}</Tag>
       ),
     },
   ];
 
   return (
-    <div className="p-6 min-h-screen bg-stone-900">
-      <div className="max-w-7xl mx-auto">
-        <Row gutter={[24, 24]} className="mb-8">
-          <Col xs={24}>
-            <Card className="shadow-lg border-0 bg-gradient-to-r from-purple-900 to-indigo-900">
-              <h1 className="text-3xl font-bold text-white mb-2">👥 User Management</h1>
-              <p className="text-gray-300">Manage users and assign roles</p>
-            </Card>
-          </Col>
-        </Row>
-
-        <Row gutter={[24, 24]}>
-          <Col xs={24}>
-            <Card className="shadow-lg border-0 bg-stone-800">
-              {loading ? (
-                <Spin />
-              ) : users.length === 0 ? (
-                <Empty description="No users found" />
-              ) : (
-                <Table
-                  columns={columns}
-                  dataSource={users}
-                  rowKey="id"
-                  pagination={{ pageSize: 10 }}
-                  scroll={{ x: 1000 }}
-                />
-              )}
-            </Card>
-          </Col>
-        </Row>
-      </div>
-
-      <Modal
-        title="Edit User Role"
-        open={modalVisible}
-        onOk={handleUpdateRole}
-        onCancel={() => setModalVisible(false)}
-        confirmLoading={updating}
-      >
-        {selectedUser && (
+    <div className="min-h-full bg-slate-50 px-8 py-9 max-sm:px-4">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mb-4">
-              <strong>User:</strong> {selectedUser.username}
-            </p>
-            <p className="mb-4">
-              <label>Select New Role:</label>
-              <Select
-                value={newRole}
-                onChange={setNewRole}
-                style={{ width: '100%', marginTop: '8px' }}
-                options={[
-                  { label: 'Admin', value: 'ADMIN' },
-                  { label: 'Security', value: 'SECURITY' },
-                  { label: 'Developer', value: 'DEVELOPER' },
-                  { label: 'Viewer', value: 'VIEWER' },
-                ]}
-              />
-            </p>
+            <Text className="text-sm font-semibold uppercase tracking-[0.14em] !text-indigo-600">
+              Organization
+            </Text>
+            <Title level={2} className="!mb-2 !mt-2 !text-slate-900">Team members</Title>
+            <Text className="!text-slate-500">Review members and their organization roles.</Text>
           </div>
-        )}
-      </Modal>
+          {organizations.length > 1 && (
+            <Select
+              aria-label="Organization"
+              value={organizationId}
+              onChange={setOrganizationId}
+              className="min-w-56"
+              options={organizations.map(({ id, name }) => ({ value: id, label: name }))}
+            />
+          )}
+        </div>
+
+        <Alert
+          className="!mb-6"
+          type="info"
+          showIcon
+          message="Read-only member directory"
+          description="Invitations, role changes, and member removal are not yet available in the organization API."
+        />
+
+        <Card className="!rounded-2xl !border-slate-200 !shadow-sm">
+          <div className="mb-4">
+            <Title level={4} className="!mb-1 !text-slate-900">Organization members</Title>
+            <Text className="!text-slate-500">
+              {members.length} {members.length === 1 ? 'member' : 'members'}
+            </Text>
+          </div>
+          <Table
+            rowKey="userId"
+            columns={columns}
+            dataSource={members}
+            loading={loading}
+            pagination={{ pageSize: 10, showSizeChanger: true }}
+            locale={{
+              emptyText: (
+                <Empty description={organizationId === undefined
+                  ? 'No organization membership found.'
+                  : 'No members to display or access is restricted.'} />
+              ),
+            }}
+          />
+        </Card>
+      </div>
     </div>
   );
 };
-

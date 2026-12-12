@@ -63,11 +63,12 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("User registered successfully!"));
+                .andExpect(jsonPath("$.message").value("Account and organization created successfully."));
 
         AppUser savedUser = userRepository.findByUsername(request.getUsername()).orElse(null);
         assertNotNull(savedUser);
         assertEquals(Role.VIEWER, savedUser.getRole());
+        assertEquals(false, savedUser.isPasswordSetupRequired());
     }
 
     @Test
@@ -124,15 +125,14 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Default super admin must set password on first login")
-    void testSuperAdminFirstLoginPasswordSetup() throws Exception {
+    @DisplayName("Password setup requires an authenticated first-login session")
+    void testSuperAdminFirstLoginPasswordSetupRequiresAuthentication() throws Exception {
 
         mockMvc.perform(post("/api/v1/auth/first-login-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"sa\",\"password\":\"secureAdmin123\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.passwordSetupRequired").value(false))
-                .andExpect(jsonPath("$.accessToken").isEmpty());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Authentication required"));
     }
 
     private void register(String username, String email, String password) throws Exception {
@@ -147,4 +147,3 @@ class AuthControllerTest {
                 .andExpect(status().isOk());
     }
 }
-

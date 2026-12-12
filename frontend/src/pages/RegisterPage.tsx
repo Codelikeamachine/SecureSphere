@@ -1,162 +1,151 @@
 import React, { useState } from 'react';
-import { Card, Form, Input, Button, message, Row, Col, Alert } from 'antd';
-import { UserOutlined, MailOutlined } from '@ant-design/icons';
-import { useNavigate, Link } from 'react-router-dom';
+import { Alert, Button, Card, Form, Input, message, Typography } from 'antd';
+import { MailOutlined, UserOutlined } from '@ant-design/icons';
+import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 
+const { Text, Title } = Typography;
+
+interface RegistrationValues {
+  organizationName: string;
+  username: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
 export const RegisterPage: React.FC = () => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<RegistrationValues>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const onFinish = async (values: {
-    username: string;
-    email: string;
-  }) => {
+  const onFinish = async (values: RegistrationValues) => {
     setError(null);
-
     setLoading(true);
-
     try {
-      await apiClient.post('/api/v1/auth/register', {
-        username: values.username,
-        email: values.email,
-      });
-
-      message.success('Registration successful! Check your email for a temporary password.');
+      await apiClient.post('/api/v1/auth/register', values);
+      message.success('Account and organization created. You can now sign in.');
       navigate('/login');
-    } catch (error: any) {
-      const errorMsg = error.response?.data?.message || 'Registration failed. Please try again.';
-      setError(errorMsg);
-      message.error(errorMsg);
-      console.error('Register error:', error);
+    } catch (requestError: any) {
+      const errorMessage =
+        requestError.response?.data?.message ?? 'Registration failed. Please try again.';
+      setError(errorMessage);
+      message.error(errorMessage);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-600 via-blue-600 to-purple-600 flex items-center justify-center p-4">
-      <Row gutter={[32, 32]} justify="center" align="middle" className="w-full max-w-5xl">
-        {/* Left - Marketing */}
-        <Col xs={24} md={12} className="text-white">
-          <div className="space-y-6">
-            <h1 className="text-5xl font-bold">Join VulTracker</h1>
-            <p className="text-xl text-white/90">
-              Manage vulnerabilities with ease
-            </p>
-
-            <div className="space-y-4 mt-8">
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">✅</div>
-                <div>
-                  <h3 className="font-bold text-lg">Quick Setup</h3>
-                  <p className="text-white/80">Get started in seconds</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">🔒</div>
-                <div>
-                  <h3 className="font-bold text-lg">Secure</h3>
-                  <p className="text-white/80">Enterprise-grade security</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">📊</div>
-                <div>
-                  <h3 className="font-bold text-lg">Track Everything</h3>
-                  <p className="text-white/80">Manage all vulnerabilities</p>
-                </div>
-              </div>
-            </div>
+    <div className="flex min-h-screen bg-slate-950">
+      <section className="hidden w-1/2 flex-col justify-between p-12 text-white lg:flex">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-xl font-bold">S</div>
+          <span className="text-lg font-semibold">SecureSphere</span>
+        </div>
+        <div className="max-w-xl">
+          <div className="mb-5 text-sm font-semibold uppercase tracking-[0.2em] text-indigo-300">
+            A clear view of product risk
           </div>
-        </Col>
+          <h1 className="mb-5 text-5xl font-semibold leading-tight tracking-tight">
+            Start with a secure workspace for your organization.
+          </h1>
+          <p className="text-lg leading-8 text-slate-300">
+            Create an organization, add products, and bring your security and engineering teams together.
+          </p>
+        </div>
+        <Text className="!text-xs !text-slate-500">SecureSphere · Secure Every Product. Manage Every Risk.</Text>
+      </section>
 
-        {/* Right - Form */}
-        <Col xs={24} sm={20} md={12}>
-          <Card className="shadow-2xl rounded-lg" style={{ backgroundColor: '#ffffff' }}>
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-gray-900">Create Account</h2>
-              <p className="text-gray-600 mt-2">Join VulTracker today</p>
+      <main className="flex flex-1 items-center justify-center bg-slate-50 px-5 py-12">
+        <Card className="w-full max-w-lg !rounded-2xl !border-slate-200 !shadow-xl !shadow-slate-200/50">
+          <div className="mb-7">
+            <div className="mb-2 flex items-center gap-2 lg:hidden">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white">S</span>
+              <span className="font-semibold text-slate-900">SecureSphere</span>
             </div>
+            <Title level={3} className="!mb-2 !text-slate-900">Create your organization</Title>
+            <Text className="!text-slate-500">Your account will become the initial organization owner.</Text>
+          </div>
 
-            {error && <Alert message={error} type="error" showIcon className="mb-4" />}
+          {error && <Alert message={error} type="error" showIcon className="!mb-5" />}
 
-            <Form
-              form={form}
-              layout="vertical"
-              onFinish={onFinish}
-              autoComplete="off"
-              disabled={loading}
+          <Form form={form} layout="vertical" onFinish={onFinish} disabled={loading}>
+            <Form.Item
+              label="Organization name"
+              name="organizationName"
+              rules={[
+                { required: true, message: 'Enter your organization name' },
+                { min: 2, max: 150, message: 'Use between 2 and 150 characters' },
+              ]}
             >
-              <Form.Item
-                label="Username"
-                name="username"
-                rules={[
-                  { required: true, message: 'Username is required' },
-                  { min: 3, message: 'Username must be at least 3 characters' },
-                  { max: 50, message: 'Username must be less than 50 characters' },
-                ]}
-              >
-                <Input
-                  prefix={<UserOutlined />}
-                  placeholder="Choose username (min 2 chars)"
-                  size="large"
-                />
-              </Form.Item>
+              <Input placeholder="e.g. Northstar Labs" size="large" maxLength={150} />
+            </Form.Item>
+            <Form.Item
+              label="Username"
+              name="username"
+              rules={[
+                { required: true, message: 'Choose a username' },
+                { min: 3, max: 20, message: 'Use between 3 and 20 characters' },
+              ]}
+            >
+              <Input prefix={<UserOutlined />} placeholder="Choose a username" size="large" />
+            </Form.Item>
+            <Form.Item
+              label="Work email"
+              name="email"
+              rules={[
+                { required: true, message: 'Enter your email address' },
+                { type: 'email', message: 'Enter a valid email address' },
+              ]}
+            >
+              <Input prefix={<MailOutlined />} placeholder="you@company.com" size="large" />
+            </Form.Item>
 
-              <Form.Item
-                label="Email"
-                name="email"
-                rules={[
-                  { required: true, message: 'Email is required' },
-                  { type: 'email', message: 'Please enter a valid email' },
-                ]}
-              >
-                <Input
-                  prefix={<MailOutlined />}
-                  placeholder="Enter email address"
-                  size="large"
-                  type="email"
-                />
-              </Form.Item>
+            <Form.Item
+              label="Password"
+              name="password"
+              rules={[
+                { required: true, message: 'Choose a password' },
+                { min: 8, max: 72, message: 'Use between 8 and 72 characters' },
+              ]}
+            >
+              <Input.Password placeholder="Create a password" size="large" autoComplete="new-password" />
+            </Form.Item>
+            <Form.Item
+              label="Confirm password"
+              name="confirmPassword"
+              dependencies={['password']}
+              rules={[
+                { required: true, message: 'Confirm your password' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!value || getFieldValue('password') === value) return Promise.resolve();
+                    return Promise.reject(new Error('Passwords do not match'));
+                  },
+                }),
+              ]}
+            >
+              <Input.Password placeholder="Confirm your password" size="large" autoComplete="new-password" />
+            </Form.Item>
+            <Button
+              type="primary"
+              htmlType="submit"
+              block
+              size="large"
+              loading={loading}
+              className="!h-11 !rounded-lg !bg-indigo-600"
+            >
+              Create organization
+            </Button>
+          </Form>
 
-              <Alert
-                type="info"
-                showIcon
-                className="mb-4"
-                message="After registration, a temporary password will be sent to your email."
-              />
-
-              <Form.Item>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  block
-                  size="large"
-                  loading={loading}
-                  style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
-                >
-                  {loading ? 'Creating Account...' : 'Create Account'}
-                </Button>
-              </Form.Item>
-            </Form>
-
-            <div className="text-center pt-4 border-t border-gray-200">
-              <p className="text-gray-600">
-                Already have an account?{' '}
-                <Link to="/login" className="text-blue-600 font-bold hover:underline">
-                  Login here
-                </Link>
-              </p>
-            </div>
-          </Card>
-        </Col>
-      </Row>
+          <div className="mt-5 border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
+            Already have an account? <Link to="/login" className="font-semibold text-indigo-600">Sign in</Link>
+          </div>
+        </Card>
+      </main>
     </div>
   );
 };
-

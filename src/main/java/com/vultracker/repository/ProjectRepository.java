@@ -18,8 +18,13 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findAllByOrderByCreatedAtDesc();
 
+    List<Project> findAllByOrganizationIdOrderByCreatedAtDesc(Long organizationId);
+
+    List<Project> findByIdInAndOrganizationIdOrderByCreatedAtDesc(Collection<Long> ids, Long organizationId);
+
+    Optional<Project> findByIdAndOrganizationId(Long id, Long organizationId);
+
     Optional<Project> findById(Long id);
 
     boolean existsByNameIgnoreCase(String name);
 }
-

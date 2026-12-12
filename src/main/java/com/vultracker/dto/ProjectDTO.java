@@ -15,6 +15,7 @@ public class ProjectDTO {
     private Long id;
     private String name;
     private String description;
+    private Long organizationId;
+    private String organizationName;
     private LocalDateTime createdAt;
 }
-

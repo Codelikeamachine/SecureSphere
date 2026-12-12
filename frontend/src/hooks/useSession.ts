@@ -70,7 +70,7 @@ export function useSession() {
   return {
     ...state,
     isAuthenticated: Boolean(state.token),
-    login: ({ token, username, roles, passwordSetupRequired }) => setSession({ token, username, roles, passwordSetupRequired }),
+    login: (session: SessionState) => setSession(session),
     logout: clearSession,
   };
 }

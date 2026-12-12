@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Vulnerabilities } from './pages/Vulnerabilities';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { CveSearch } from './pages/CveSearch';
+import { ScansPage } from './pages/ScansPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Header } from './components/Header';
 
@@ -18,6 +19,12 @@ const LoadingSpinner = () => (
 );
 
 export default function App() {
+  const withWorkspace = (page: React.ReactNode) => (
+    <ProtectedRoute>
+      <Header>{page}</Header>
+    </ProtectedRoute>
+  );
+
   return (
     <BrowserRouter>
       <Suspense fallback={<LoadingSpinner />}>
@@ -28,47 +35,23 @@ export default function App() {
           
           <Route
             path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <>
-                  <Header />
-                  <Dashboard />
-                </>
-              </ProtectedRoute>
-            }
+            element={withWorkspace(<Dashboard />)}
           />
           <Route
             path="/vulnerabilities"
-            element={
-              <ProtectedRoute>
-                <>
-                  <Header />
-                  <Vulnerabilities />
-                </>
-              </ProtectedRoute>
-            }
+            element={withWorkspace(<Vulnerabilities />)}
+          />
+          <Route
+            path="/scans"
+            element={withWorkspace(<ScansPage />)}
           />
           <Route
             path="/admin/users"
-            element={
-              <ProtectedRoute>
-                <>
-                  <Header />
-                  <AdminUsersPage />
-                </>
-              </ProtectedRoute>
-            }
+            element={withWorkspace(<AdminUsersPage />)}
           />
           <Route
             path="/cve-search"
-            element={
-              <ProtectedRoute>
-                <>
-                  <Header />
-                  <CveSearch />
-                </>
-              </ProtectedRoute>
-            }
+            element={withWorkspace(<CveSearch />)}
           />
 
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

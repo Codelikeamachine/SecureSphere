@@ -7,6 +7,7 @@ import com.vultracker.dto.ScanResultsResponse;
 import com.vultracker.model.AppUser;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.service.PomScannerService;
+import com.vultracker.service.ProjectService;
 import com.vultracker.service.VulnerabilityTrackingService;
 import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
@@ -28,11 +29,18 @@ public class ScanController {
     private final PomScannerService pomScannerService;
     private final VulnerabilityTrackingService trackingService;
     private final AppUserRepository userRepository;
+    private final ProjectService projectService;
 
-    public ScanController(PomScannerService pomScannerService, VulnerabilityTrackingService trackingService, AppUserRepository userRepository) {
+    public ScanController(
+            PomScannerService pomScannerService,
+            VulnerabilityTrackingService trackingService,
+            AppUserRepository userRepository,
+            ProjectService projectService
+    ) {
         this.pomScannerService = pomScannerService;
         this.trackingService = trackingService;
         this.userRepository = userRepository;
+        this.projectService = projectService;
     }
 
     @PostMapping("/upload-pom")
@@ -44,6 +52,7 @@ public class ScanController {
             throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        projectService.getProjectOrThrow(user, projectId);
         List<DependencyInputDTO> dependencies = pomScannerService.extractDependencies(file.getInputStream());
         return buildResponse(user, projectId, dependencies);
     }
@@ -55,6 +64,7 @@ public class ScanController {
             throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        projectService.getProjectOrThrow(user, request.getProjectId());
         return buildResponse(user, request.getProjectId(), request.getDependencies());
     }
 

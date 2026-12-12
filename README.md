@@ -1,6 +1,8 @@
-# Vulnerability Tracker
+# SecureSphere
 
-Track application dependencies, scan for known vulnerabilities, and monitor security posture across projects.
+**Secure Every Product. Manage Every Risk.**
+
+An incremental product security workspace for organizations to register software products and manage security risk.
 
 ## Checklist
 
@@ -27,12 +29,14 @@ Track application dependencies, scan for known vulnerabilities, and monitor secu
 
 ## Overview
 
-Vulnerability Tracker is a full-stack platform with:
+SecureSphere is a full-stack platform with:
 
-- A Spring Boot backend for authentication, scan orchestration, vulnerability tracking, and reporting.
-- A React + Vite frontend for dashboards, scan workflows, admin views, and CVE exploration.
+- A Spring Boot backend for authentication, organization membership, product management, and vulnerability workflows.
+- A React + Vite frontend for the product workspace, scan workflows, admin views, and CVE exploration.
 - Persistence with JPA + Liquibase migrations.
 - Metrics exposure through Spring Actuator and Prometheus.
+
+The current MVP increment implements organization onboarding, organization-scoped product creation and listing, server-side tenant membership checks, Maven dependency inventory scans, and keyword search against the public NVD API. Repository integrations, dependency-to-advisory matching, asynchronous scheduled scans, persistent vulnerability findings, and remediation workflows remain planned work. Scan results are not a security verdict, and public CVE search results are not matched against products.
 
 ## Architecture Diagram
 
@@ -54,7 +58,7 @@ Detailed architecture and request flows: `docs/architecture.md`.
 
 Backend:
 
-- Java 17
+- Java 25
 - Spring Boot 3.5.x
 - Spring Security (JWT)
 - Spring Data JPA + Hibernate
@@ -81,6 +85,7 @@ vulnerability-tracker/
   frontend/                          # React + Vite application
   Docker/                            # Dockerfile, compose file, helper scripts
   docs/                              # architecture and project docs
+  docs/securesphere-mvp-architecture.md # MVP architecture, data model, APIs, roadmap
   prometheus.yml                     # Prometheus scraping configuration
 ```
 
@@ -90,7 +95,7 @@ vulnerability-tracker/
 
 Prerequisites:
 
-- JDK 17+
+- JDK 25+
 - Maven or Maven Wrapper
 
 ```powershell
@@ -149,6 +154,8 @@ Frontend API base URL is controlled by `VITE_API_URL` (used in `frontend/src/ser
 Representative endpoints:
 
 - Auth: `/api/v1/auth/*`
+- Organizations: `/api/v1/organizations`
+- Products: `/api/v1/products` (compatible with `/api/v1/projects`)
 - Scan: `/api/scan/*`, `/api/v1/scan/*`
 - Projects: `/api/projects`, `/api/v1/projects`
 - Dashboard: `/api/dashboard/summary`, `/api/v1/dashboard/summary`

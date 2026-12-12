@@ -1,6 +1,6 @@
 import React from 'react';
-import { Layout, Button, Dropdown, Space, Menu, message } from 'antd';
-import { LogoutOutlined, UserOutlined, MenuOutlined } from '@ant-design/icons';
+import { Layout, Button, Dropdown, Space } from 'antd';
+import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useSession, clearSession } from '../hooks/useSession';
 import apiClient from '../services/apiClient';
@@ -71,4 +71,3 @@ export const Header: React.FC = () => {
     </AntHeader>
   );
 };
-
