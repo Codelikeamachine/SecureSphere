@@ -58,8 +58,8 @@ Detailed architecture and request flows: `docs/architecture.md`.
 
 Backend:
 
-- Java 17+
-- Spring Boot 3.5.x
+- Java 25
+- Spring Boot 4.2.x
 - Spring Security (JWT)
 - Spring Data JPA + Hibernate
 - Liquibase
@@ -78,8 +78,8 @@ Frontend:
 ## Repository Structure
 
 ```text
-vulnerability-tracker/
-  src/main/java/com/vultracker/      # backend controllers, services, security, repositories, models
+SecureSphere/
+src/main/java/com/securesphere/    # backend controllers, services, security, repositories, models
   src/main/resources/                # application properties, log config, Liquibase changelog
   src/test/                          # backend tests
   frontend/                          # React + Vite application
@@ -174,6 +174,8 @@ Swagger UI (when running backend locally):
 
 - Liquibase changelog: `src/main/resources/db/changelog/db.changelog-master.xml`
 - Core entities include users, roles, projects, dependencies, vulnerabilities, refresh tokens, notifications, and audit logs.
+- The default file database is now `data/securesphere.mv.db`. When upgrading an existing H2 install, stop the app and rename `data/vulnerability_tracker.mv.db` to `data/securesphere.mv.db`.
+- Existing Docker PostgreSQL volumes keep their original database. Stop the app, then copy it once to the new name with `docker compose exec postgres psql -U postgres -d postgres -c "CREATE DATABASE securesphere WITH TEMPLATE vulnerability_tracker OWNER postgres;"`. This leaves the original database intact.
 
 ## Observability
 

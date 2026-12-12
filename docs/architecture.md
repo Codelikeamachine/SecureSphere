@@ -30,11 +30,11 @@ flowchart LR
 
 ### Backend
 
-- Controllers: `src/main/java/com/vultracker/controller/*`
-- Services: `src/main/java/com/vultracker/service/*`
-- Security: `src/main/java/com/vultracker/security/*`
-- Persistence: `src/main/java/com/vultracker/repository/*`, `src/main/java/com/vultracker/model/*`
-- Configuration: `src/main/java/com/vultracker/config/*`
+- Controllers: `src/main/java/com/securesphere/controller/*`
+- Services: `src/main/java/com/securesphere/service/*`
+- Security: `src/main/java/com/securesphere/security/*`
+- Persistence: `src/main/java/com/securesphere/repository/*`, `src/main/java/com/securesphere/model/*`
+- Configuration: `src/main/java/com/securesphere/config/*`
 
 ### Infrastructure
 
@@ -125,4 +125,3 @@ Defined in `Docker/docker-compose.yml`.
 - Refresh token lifecycle managed via backend service and secure cookie configuration.
 - Actuator endpoints are exposed for health and metrics.
 - Liquibase applies schema changes at startup.
-

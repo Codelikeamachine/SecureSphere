@@ -3,8 +3,7 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'vulnerability-tracker'
+  - job_name: 'securesphere'
     static_configs:
       - targets: ['localhost:8080']
     metrics_path: '/actuator/prometheus'
-

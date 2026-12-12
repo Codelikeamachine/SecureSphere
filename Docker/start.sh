@@ -1,7 +1,7 @@
 #!/bin/bash
 
 echo "========================================"
-echo " Vulnerability Tracker - Start Application"
+echo " SecureSphere - Start Application"
 echo "========================================"
 echo ""
 echo "Building and starting the application..."
@@ -31,5 +31,4 @@ echo "========================================"
 echo ""
 
 # Start the application
-java -jar target/vulnerability-tracker-0.0.1-SNAPSHOT.jar
-
+java -jar target/securesphere-0.0.1-SNAPSHOT.jar

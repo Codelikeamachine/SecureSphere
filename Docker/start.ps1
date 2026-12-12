@@ -1,6 +1,6 @@
-# Vulnerability Tracker - PowerShell Start Script
+# SecureSphere - PowerShell Start Script
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host " Vulnerability Tracker - Start Application" -ForegroundColor Cyan
+Write-Host " SecureSphere - Start Application" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -34,7 +34,6 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
 # Start the application
-java -jar target\vulnerability-tracker-0.0.1-SNAPSHOT.jar
+java -jar target\securesphere-0.0.1-SNAPSHOT.jar
 
 Read-Host "Press Enter to exit"
-

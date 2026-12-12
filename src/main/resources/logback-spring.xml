@@ -12,12 +12,12 @@
 
     <!-- File Appender for Application Logs -->
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>logs/vultracker.log</file>
+        <file>logs/securesphere.log</file>
         <encoder>
             <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n</pattern>
         </encoder>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-            <fileNamePattern>logs/vultracker-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <fileNamePattern>logs/securesphere-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <maxFileSize>10MB</maxFileSize>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
@@ -42,7 +42,7 @@
     </appender>
 
     <!-- Logger Configuration -->
-    <logger name="com.vultracker" level="DEBUG"/>
+    <logger name="com.securesphere" level="DEBUG"/>
     <logger name="org.springframework.web" level="INFO"/>
     <logger name="org.hibernate" level="WARN"/>
 
@@ -53,4 +53,3 @@
         <appender-ref ref="ERROR_FILE"/>
     </root>
 </configuration>
-
