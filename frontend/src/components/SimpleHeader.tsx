@@ -44,7 +44,7 @@ export const Header: React.FC = () => {
   if (!token) {
     return (
       <AntHeader className="bg-white shadow-sm flex items-center justify-between px-6">
-        <h1 className="text-2xl font-bold text-blue-600 m-0">🔐 VulTracker</h1>
+        <h1 className="text-2xl font-bold text-blue-600 m-0">🔐 SecureSphere</h1>
         <Space>
           <Button type="primary" onClick={() => navigate('/login')}>
             Login
@@ -60,7 +60,7 @@ export const Header: React.FC = () => {
   return (
     <AntHeader className="bg-white shadow-md flex items-center justify-between px-6">
       <h1 className="text-2xl font-bold text-blue-600 m-0 cursor-pointer" onClick={() => navigate('/dashboard')}>
-        🔐 VulTracker
+        🔐 SecureSphere
       </h1>
 
       <Dropdown menu={{ items: userMenuItems }} trigger={['click']}>

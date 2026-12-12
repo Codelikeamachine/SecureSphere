@@ -4,31 +4,31 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
-    container_name: vultracker-postgres
+    container_name: securesphere-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: vulnerability_tracker
+      POSTGRES_DB: securesphere
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - vultracker-network
+      - securesphere-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Vulnerability Tracker Application
+  # SecureSphere Application
   app:
     build:
       context: ..
       dockerfile: Docker/Dockerfile
-    container_name: vultracker-app
+    container_name: securesphere-app
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vulnerability_tracker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/securesphere
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       DB_DRIVER: org.postgresql.Driver
@@ -40,7 +40,7 @@ services:
       postgres:
         condition: service_healthy
     networks:
-      - vultracker-network
+      - securesphere-network
     volumes:
       - ./logs:/app/logs
     healthcheck:
@@ -53,14 +53,14 @@ services:
   # Prometheus for Metrics (optional but recommended)
   prometheus:
     image: prom/prometheus:latest
-    container_name: vultracker-prometheus
+    container_name: securesphere-prometheus
     ports:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
     networks:
-      - vultracker-network
+      - securesphere-network
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
 
@@ -69,5 +69,5 @@ volumes:
   prometheus_data:
 
 networks:
-  vultracker-network:
+  securesphere-network:
     driver: bridge

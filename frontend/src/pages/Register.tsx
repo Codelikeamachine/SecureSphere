@@ -42,7 +42,7 @@ export const Register: React.FC = () => {
               <h1 className="text-3xl font-bold text-gray-900 mb-2">
                 📝 Create Account
               </h1>
-              <p className="text-gray-500">Join Vulnerability Tracker</p>
+              <p className="text-gray-500">Join SecureSphere</p>
             </div>
 
             <Form
@@ -151,4 +151,3 @@ export const Register: React.FC = () => {
     </div>
   );
 };
-

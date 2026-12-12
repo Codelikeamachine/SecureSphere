@@ -27,7 +27,7 @@ RUN apk add --no-cache curl
 WORKDIR /app
 
 # Copy the built jar from builder
-COPY --from=builder /app/target/vulnerability-tracker-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=builder /app/target/securesphere-0.0.1-SNAPSHOT.jar app.jar
 
 # Create logs directory
 RUN mkdir -p /app/logs
