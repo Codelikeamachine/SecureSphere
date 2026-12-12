@@ -2,13 +2,15 @@ package com.vultracker.controller;
 
 import com.vultracker.dto.DependencyInputDTO;
 import com.vultracker.dto.ManualScanRequest;
-import com.vultracker.dto.ScanResultDTO;
 import com.vultracker.dto.ScanResultsResponse;
 import com.vultracker.model.AppUser;
 import com.vultracker.repository.AppUserRepository;
-import com.vultracker.service.PomScannerService;
 import com.vultracker.service.ProjectService;
 import com.vultracker.service.VulnerabilityTrackingService;
+import com.vultracker.service.ManifestParserService;
+import com.vultracker.service.ScanExecutionService;
+import com.vultracker.model.ScanHistory;
+import com.vultracker.repository.ScanHistoryRepository;
 import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
@@ -17,34 +19,40 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
 import java.util.List;
 
 @RestController
 @RequestMapping({"/api/scan", "/api/v1/scan"})
-@CrossOrigin(origins = "http://localhost:5173")
 public class ScanController {
 
-    private final PomScannerService pomScannerService;
     private final VulnerabilityTrackingService trackingService;
     private final AppUserRepository userRepository;
     private final ProjectService projectService;
+    private final ManifestParserService manifestParserService;
+    private final ScanExecutionService scanExecutionService;
+    private final ScanHistoryRepository scanHistoryRepository;
 
     public ScanController(
-            PomScannerService pomScannerService,
             VulnerabilityTrackingService trackingService,
             AppUserRepository userRepository,
-            ProjectService projectService
+            ProjectService projectService,
+            ManifestParserService manifestParserService,
+            ScanExecutionService scanExecutionService,
+            ScanHistoryRepository scanHistoryRepository
     ) {
-        this.pomScannerService = pomScannerService;
         this.trackingService = trackingService;
         this.userRepository = userRepository;
         this.projectService = projectService;
+        this.manifestParserService = manifestParserService;
+        this.scanExecutionService = scanExecutionService;
+        this.scanHistoryRepository = scanHistoryRepository;
     }
 
     @PostMapping("/upload-pom")
-    public ScanResultsResponse scanPom(@AuthenticationPrincipal UserDetails userDetails,
+    public ResponseEntity<ScanResultsResponse> scanPom(@AuthenticationPrincipal UserDetails userDetails,
                                        @RequestParam("file") MultipartFile file,
                                        @RequestParam("projectId") Long projectId)
             throws IOException, DocumentException {
@@ -53,30 +61,47 @@ public class ScanController {
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         projectService.getProjectOrThrow(user, projectId);
-        List<DependencyInputDTO> dependencies = pomScannerService.extractDependencies(file.getInputStream());
-        return buildResponse(user, projectId, dependencies);
+        if (file.isEmpty() || file.getSize() > 10L * 1024 * 1024) {
+            throw new IllegalArgumentException("Manifest must be non-empty and no larger than 10 MB");
+        }
+        List<DependencyInputDTO> dependencies = manifestParserService.parse(file.getOriginalFilename(), file.getInputStream());
+        return queueResponse(user, projectId, dependencies);
     }
 
     @PostMapping("/manual")
-    public ScanResultsResponse scanManual(@AuthenticationPrincipal UserDetails userDetails,
+    public ResponseEntity<ScanResultsResponse> scanManual(@AuthenticationPrincipal UserDetails userDetails,
                                           @Valid @RequestBody ManualScanRequest request) {
         if (userDetails == null) {
             throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         projectService.getProjectOrThrow(user, request.getProjectId());
-        return buildResponse(user, request.getProjectId(), request.getDependencies());
+        return queueResponse(user, request.getProjectId(), request.getDependencies());
     }
 
-    private ScanResultsResponse buildResponse(AppUser user, Long projectId, List<DependencyInputDTO> dependencies) {
-        List<ScanResultDTO> results = pomScannerService.scanDependencies(dependencies);
-        int vulnerableCount = (int) results.stream().filter(ScanResultDTO::isHasVulnerability).count();
-        trackingService.recordScan(user, projectId, results.size(), vulnerableCount);
+    @GetMapping("/{scanId}")
+    public ScanResultsResponse getScan(@AuthenticationPrincipal UserDetails userDetails, @PathVariable Long scanId) {
+        if (userDetails == null) throw new AuthenticationException("User not authenticated");
+        AppUser user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        ScanHistory scan = scanHistoryRepository.findById(scanId)
+                .orElseThrow(() -> new ResourceNotFoundException("Scan not found"));
+        projectService.getProjectOrThrow(user, scan.getProjectId());
+        return trackingService.getScan(scanId);
+    }
 
-        return ScanResultsResponse.builder()
-                .totalDependencies(results.size())
-                .vulnerableDependencies(vulnerableCount)
-                .results(results)
-                .build();
+    private ResponseEntity<ScanResultsResponse> queueResponse(AppUser user, Long projectId, List<DependencyInputDTO> dependencies) {
+        if (dependencies == null || dependencies.isEmpty()) throw new IllegalArgumentException("The manifest contains no supported, versioned dependencies");
+        if (dependencies.size() > 5000) throw new IllegalArgumentException("A scan may contain at most 5000 dependencies");
+        ScanHistory scan = trackingService.queueScan(user, projectId);
+        try {
+            scanExecutionService.execute(scan.getId(), projectId, List.copyOf(dependencies));
+        } catch (org.springframework.core.task.TaskRejectedException e) {
+            trackingService.failScan(scan.getId(), "Scan queue is full. Please retry shortly.");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Scan queue is full. Please retry shortly.");
+        }
+        return ResponseEntity.accepted().body(ScanResultsResponse.builder().scanId(scan.getId())
+                .status(scan.getStatus()).totalDependencies(0).vulnerableDependencies(0).results(List.of()).build());
     }
 }

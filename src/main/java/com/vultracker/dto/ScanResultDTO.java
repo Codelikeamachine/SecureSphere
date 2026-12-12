@@ -13,6 +13,7 @@ import java.util.List;
 @Builder
 public class ScanResultDTO {
     private Long dependencyId;
+    private String ecosystem;
     private String groupId;
     private String artifactId;
     private String version;

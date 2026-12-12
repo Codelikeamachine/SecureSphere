@@ -45,9 +45,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping({"/api/v1/auth", "/api/auth"})
 public class AuthController {
     @Autowired
     AuthenticationManager authenticationManager;
@@ -96,14 +95,9 @@ public class AuthController {
                 .map(item -> item.getAuthority())
                 .collect(Collectors.toList());
 
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(userDetails.getId());
+        String refreshToken = refreshTokenService.createRefreshToken(userDetails.getId());
 
-        Cookie cookie = new Cookie("vt_refresh", refreshToken.getTokenHash());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(appAuthCookieSecure);
-        cookie.setPath("/");
-        cookie.setMaxAge((int) (refreshTokenTtlHours * 3600));
-        response.addCookie(cookie);
+        writeRefreshCookie(response, refreshToken, (int) (refreshTokenTtlHours * 3600));
 
         return ResponseEntity.ok(new JwtResponse(jwt,
                 userDetails.getId(),
@@ -161,7 +155,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<?> refreshToken(HttpServletRequest request) {
+    public ResponseEntity<?> refreshToken(HttpServletRequest request, HttpServletResponse response) {
         String refreshTokenStr = null;
         Cookie[] cookies = request.getCookies();
         if (cookies != null) {
@@ -176,17 +170,14 @@ public class AuthController {
             throw new AuthenticationException("Refresh token is missing");
         }
 
-        return refreshTokenService.findByToken(refreshTokenStr)
-                .map(refreshTokenService::verifyExpiration)
-                .map(refreshToken -> {
-                    AppUser user = refreshToken.getUser();
-                    String token = jwtUtils.generateTokenFromUsername(user.getUsername());
-                    return ResponseEntity.ok(new JwtResponse(token, user.getId(), user.getUsername(), user.getEmail(), null, user.isPasswordSetupRequired()));
-                })
-                .orElseThrow(() -> new AuthenticationException("Refresh token is not recognized"));
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshTokenStr);
+        AppUser user = rotation.user();
+        writeRefreshCookie(response, rotation.rawToken(), (int) (refreshTokenTtlHours * 3600));
+        String token = jwtUtils.generateTokenFromUsername(user.getUsername());
+        return ResponseEntity.ok(new JwtResponse(token, user.getId(), user.getUsername(), user.getEmail(), null, user.isPasswordSetupRequired()));
     }
 
-    @PostMapping("/signout")
+    @PostMapping({"/signout", "/logout"})
     public ResponseEntity<?> logoutUser(HttpServletRequest request, HttpServletResponse response) {
         String refreshTokenStr = null;
         Cookie[] cookies = request.getCookies();
@@ -205,14 +196,28 @@ public class AuthController {
             });
         }
 
-        Cookie cookie = new Cookie("vt_refresh", null);
-        cookie.setHttpOnly(true);
-        cookie.setSecure(appAuthCookieSecure);
-        cookie.setPath("/");
-        cookie.setMaxAge(0);
-        response.addCookie(cookie);
+        clearRefreshCookie(response, "/api/v1/auth");
+        clearRefreshCookie(response, "/");
 
         return ResponseEntity.ok(new MessageResponse("You've been signed out!"));
+    }
+
+    private void writeRefreshCookie(HttpServletResponse response, String value, int maxAge) {
+        clearRefreshCookie(response, "/");
+        Cookie cookie = new Cookie("vt_refresh", value);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(appAuthCookieSecure);
+        cookie.setPath("/api/v1/auth");
+        cookie.setAttribute("SameSite", "Strict");
+        cookie.setMaxAge(maxAge);
+        response.addCookie(cookie);
+    }
+
+    private void clearRefreshCookie(HttpServletResponse response, String path) {
+        Cookie cookie = new Cookie("vt_refresh", null);
+        cookie.setHttpOnly(true); cookie.setSecure(appAuthCookieSecure); cookie.setPath(path);
+        cookie.setAttribute("SameSite", "Strict"); cookie.setMaxAge(0);
+        response.addCookie(cookie);
     }
 
     @PostMapping("/set-password")

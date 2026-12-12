@@ -6,6 +6,8 @@ const apiClient = axios.create({
   withCredentials: true,
 });
 
+let refreshPromise: Promise<string> | null = null;
+
 apiClient.interceptors.request.use(
   (config) => {
     const { token } = getSession();
@@ -42,13 +44,16 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
-        const refreshResponse = await apiClient.post('/api/v1/auth/refresh');
-        const newToken = refreshResponse.data?.accessToken;
-        if (!newToken) {
-          clearSession();
-          window.location.href = '/login';
-          return Promise.reject(new Error('No access token in refresh response'));
+        if (!refreshPromise) {
+          refreshPromise = apiClient.post('/api/v1/auth/refresh')
+            .then((refreshResponse) => {
+              const token = refreshResponse.data?.accessToken;
+              if (!token) throw new Error('No access token in refresh response');
+              return token as string;
+            })
+            .finally(() => { refreshPromise = null; });
         }
+        const newToken = await refreshPromise;
         const { updateToken } = getSession();
         updateToken(newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;

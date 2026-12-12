@@ -5,51 +5,33 @@ export interface SessionState {
   username: string | null;
   roles: string[];
   passwordSetupRequired: boolean;
+  isInitialized?: boolean;
 }
 
-const STORAGE_KEY = 'vultracker.session';
 const listeners = new Set<() => void>();
-
-let currentState: SessionState = readState();
-
-function readState(): SessionState {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    return { token: null, username: null, roles: [], passwordSetupRequired: false };
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as SessionState;
-    return {
-      token: parsed.token ?? null,
-      username: parsed.username ?? null,
-      roles: parsed.roles ?? [],
-      passwordSetupRequired: parsed.passwordSetupRequired ?? false,
-    };
-  } catch {
-    return { token: null, username: null, roles: [], passwordSetupRequired: false };
-  }
-}
+let currentState: SessionState = { token: null, username: null, roles: [], passwordSetupRequired: false, isInitialized: false };
 
 function emit() {
   listeners.forEach((listener) => listener());
 }
 
 export function setSession(state: SessionState) {
-  currentState = state;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  currentState = { ...state, isInitialized: true };
   emit();
 }
 
 export function clearSession() {
-  currentState = { token: null, username: null, roles: [], passwordSetupRequired: false };
-  localStorage.removeItem(STORAGE_KEY);
+  currentState = { token: null, username: null, roles: [], passwordSetupRequired: false, isInitialized: true };
   emit();
 }
 
 export function updateToken(token: string) {
-  currentState = { ...currentState, token };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
+  currentState = { ...currentState, token, isInitialized: true };
+  emit();
+}
+
+export function markSessionInitialized() {
+  currentState = { ...currentState, isInitialized: true };
   emit();
 }
 

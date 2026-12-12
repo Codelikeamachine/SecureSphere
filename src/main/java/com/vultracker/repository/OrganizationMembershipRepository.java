@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 
 import java.util.List;
 import java.util.Optional;
+import com.vultracker.model.MembershipRole;
 
 public interface OrganizationMembershipRepository extends JpaRepository<OrganizationMembership, Long> {
     @EntityGraph(attributePaths = "organization")
@@ -19,4 +20,6 @@ public interface OrganizationMembershipRepository extends JpaRepository<Organiza
     Optional<OrganizationMembership> findByUserIdAndOrganizationId(Long userId, Long organizationId);
 
     boolean existsByUserIdAndOrganizationId(Long userId, Long organizationId);
+
+    long countByOrganizationIdAndRole(Long organizationId, MembershipRole role);
 }

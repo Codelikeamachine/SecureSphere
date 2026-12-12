@@ -18,5 +18,8 @@ public class ScanHistoryDTO {
     private Integer totalDependencies;
     private Integer vulnerableCount;
     private LocalDateTime scannedAt;
+    private String status;
+    private String errorMessage;
+    private LocalDateTime finishedAt;
 }
 

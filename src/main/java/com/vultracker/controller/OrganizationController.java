@@ -2,6 +2,7 @@ package com.vultracker.controller;
 
 import com.vultracker.dto.OrganizationDTO;
 import com.vultracker.dto.OrganizationMemberDTO;
+import com.vultracker.dto.MembershipRoleRequest;
 import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ResourceNotFoundException;
 import com.vultracker.model.MembershipRole;
@@ -14,6 +15,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PatchMapping;
+import jakarta.validation.Valid;
+import com.vultracker.service.AuditService;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -23,13 +29,42 @@ public class OrganizationController {
 
     private final AppUserRepository userRepository;
     private final OrganizationMembershipRepository membershipRepository;
+    private final AuditService auditService;
 
     public OrganizationController(
             AppUserRepository userRepository,
-            OrganizationMembershipRepository membershipRepository
+            OrganizationMembershipRepository membershipRepository,
+            AuditService auditService
     ) {
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
+        this.auditService = auditService;
+    }
+
+    @PatchMapping("/{organizationId}/members/{memberId}/role")
+    @Transactional
+    public OrganizationMemberDTO updateMemberRole(@AuthenticationPrincipal UserDetails userDetails,
+                                                   @PathVariable Long organizationId,
+                                                   @PathVariable Long memberId,
+                                                   @Valid @RequestBody MembershipRoleRequest request) {
+        OrganizationMembership actor = requireMembership(userDetails, organizationId);
+        if (actor.getRole() != MembershipRole.OWNER && actor.getRole() != MembershipRole.ADMIN)
+            throw new org.springframework.security.access.AccessDeniedException("Only organization owners or admins can change member roles");
+        OrganizationMembership target = membershipRepository.findByUserIdAndOrganizationId(memberId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization member not found"));
+        if (target.getRole() == MembershipRole.OWNER && actor.getRole() != MembershipRole.OWNER)
+            throw new org.springframework.security.access.AccessDeniedException("Only an owner can change an owner role");
+        if ((request.role() == MembershipRole.OWNER || request.role() == MembershipRole.ADMIN || request.role() == MembershipRole.SECURITY_ADMIN)
+                && actor.getRole() != MembershipRole.OWNER)
+            throw new org.springframework.security.access.AccessDeniedException("Only an owner can grant elevated organization roles");
+        MembershipRole previous = target.getRole();
+        if (previous == MembershipRole.OWNER && request.role() != MembershipRole.OWNER
+                && membershipRepository.countByOrganizationIdAndRole(organizationId, MembershipRole.OWNER) <= 1)
+            throw new IllegalArgumentException("An organization must keep at least one owner");
+        target.setRole(request.role());
+        auditService.log(actor.getUser(), "ORGANIZATION_MEMBER_ROLE_CHANGED",
+                "organization=" + organizationId + ", member=" + memberId + ", from=" + previous + ", to=" + request.role());
+        return toMemberDto(membershipRepository.save(target));
     }
 
     @GetMapping

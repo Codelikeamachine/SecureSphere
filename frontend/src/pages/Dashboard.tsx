@@ -44,11 +44,18 @@ interface ScanHistory {
   scannedAt: string;
 }
 
+interface FindingSummary {
+  id: number;
+  severity: string;
+  status: string;
+}
+
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [scanHistory, setScanHistory] = useState<ScanHistory[]>([]);
+  const [findings, setFindings] = useState<FindingSummary[]>([]);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,8 +70,10 @@ export const Dashboard: React.FC = () => {
     if (selectedOrganizationId !== undefined) {
       setProducts([]);
       setScanHistory([]);
+      setFindings([]);
       void loadProducts(selectedOrganizationId);
       void loadScanHistory(selectedOrganizationId);
+      void loadFindings(selectedOrganizationId);
     }
   }, [selectedOrganizationId]);
 
@@ -107,6 +116,16 @@ export const Dashboard: React.FC = () => {
     } catch {
       setScanHistory([]);
       message.error('Could not load scan activity for this organization.');
+    }
+  };
+
+  const loadFindings = async (organizationId: number) => {
+    try {
+      const response = await apiClient.get<FindingSummary[]>('/api/v1/vulnerabilities', { params: { organizationId } });
+      setFindings(response.data);
+    } catch {
+      setFindings([]);
+      message.error('Could not load security findings.');
     }
   };
 
@@ -199,7 +218,7 @@ export const Dashboard: React.FC = () => {
           </Card>
         )}
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-2">
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="!rounded-2xl !border-slate-200 !shadow-sm">
             <Text className="!text-sm !text-slate-500">Registered products</Text>
             <div className="mt-2 flex items-end justify-between">
@@ -207,6 +226,18 @@ export const Dashboard: React.FC = () => {
                 {loading ? '—' : products.length}
               </span>
               <AppstoreOutlined className="text-xl text-indigo-500" />
+            </div>
+          </Card>
+          <Card className="!rounded-2xl !border-slate-200 !shadow-sm">
+            <Text className="!text-sm !text-slate-500">Open findings</Text>
+            <div className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+              {loading ? '—' : findings.filter(f => !['RESOLVED', 'CLOSED', 'RISK_ACCEPTED'].includes(f.status)).length}
+            </div>
+          </Card>
+          <Card className="!rounded-2xl !border-slate-200 !shadow-sm">
+            <Text className="!text-sm !text-slate-500">Critical findings</Text>
+            <div className="mt-2 text-3xl font-semibold tracking-tight text-rose-600">
+              {loading ? '—' : findings.filter(f => f.severity === 'CRITICAL' && !['RESOLVED', 'CLOSED', 'RISK_ACCEPTED'].includes(f.status)).length}
             </div>
           </Card>
           <Card className="!rounded-2xl !border-slate-200 !shadow-sm">

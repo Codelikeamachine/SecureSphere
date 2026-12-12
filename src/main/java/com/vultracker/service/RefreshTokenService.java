@@ -2,6 +2,7 @@ package com.vultracker.service;
 
 import com.vultracker.exception.AuthenticationException;
 import com.vultracker.model.RefreshToken;
+import com.vultracker.model.AppUser;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.repository.RefreshTokenRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,7 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
 
 @Service
 public class RefreshTokenService {
@@ -27,24 +32,55 @@ public class RefreshTokenService {
     }
 
     public Optional<RefreshToken> findByToken(String token) {
-        return refreshTokenRepository.findByTokenHash(token);
+        if (token == null || token.isBlank()) return Optional.empty();
+        Optional<RefreshToken> hashed = refreshTokenRepository.findByTokenHashAndRevokedFalseAndExpiresAtAfter(hash(token), Instant.now());
+        if (hashed.isPresent()) return hashed;
+        // Upgrade existing UUID refresh tokens in place so deployed sessions survive this change.
+        return refreshTokenRepository.findByTokenHash(token)
+                .filter(t -> !Boolean.TRUE.equals(t.getRevoked()) && t.getExpiresAt().isAfter(Instant.now()))
+                .map(t -> { t.setTokenHash(hash(token)); return refreshTokenRepository.save(t); });
     }
 
-    public RefreshToken createRefreshToken(Long userId) {
+    public String createRefreshToken(Long userId) {
+        byte[] tokenBytes = new byte[32];
+        new SecureRandom().nextBytes(tokenBytes);
+        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(appUserRepository.findById(userId).orElseThrow());
-        refreshToken.setTokenHash(UUID.randomUUID().toString());
+        refreshToken.setTokenHash(hash(rawToken));
         refreshToken.setExpiresAt(Instant.now().plusSeconds(refreshTokenTtlHours * 3600));
         refreshToken.setRevoked(false);
         refreshToken.setCreatedAt(Instant.now());
-        return refreshTokenRepository.save(refreshToken);
+        refreshTokenRepository.save(refreshToken);
+        return rawToken;
+    }
+
+    private String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     public RefreshToken verifyExpiration(RefreshToken token) {
-        if (token.getExpiresAt().isBefore(Instant.now())) {
+        if (Boolean.TRUE.equals(token.getRevoked()) || token.getExpiresAt().isBefore(Instant.now())) {
             refreshTokenRepository.delete(token);
             throw new AuthenticationException("Refresh token was expired. Please sign in again");
         }
         return token;
     }
+
+    @Transactional
+    public Rotation rotate(String rawToken) {
+        RefreshToken current = findByToken(rawToken)
+                .orElseThrow(() -> new AuthenticationException("Refresh token is not recognized or has been revoked"));
+        verifyExpiration(current);
+        current.setRevoked(true);
+        refreshTokenRepository.save(current);
+        AppUser user = current.getUser();
+        return new Rotation(user, createRefreshToken(user.getId()));
+    }
+
+    public record Rotation(com.vultracker.model.AppUser user, String rawToken) {}
 }
