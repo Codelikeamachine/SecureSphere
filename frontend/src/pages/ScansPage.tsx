@@ -41,13 +41,18 @@ interface Product {
 
 interface ScanResult {
   dependencyId: number;
+  ecosystem: string;
   groupId: string;
   artifactId: string;
   version: string;
   hasVulnerability: boolean;
+  vulnerabilities: Array<{ cveId: string; severity: string; cvssScore?: number; safeVersion?: string }>;
 }
 
 interface ScanResponse {
+  scanId: number;
+  status: string;
+  errorMessage?: string;
   totalDependencies: number;
   vulnerableDependencies: number;
   results: ScanResult[];
@@ -60,6 +65,7 @@ interface ScanHistory {
   totalDependencies: number;
   vulnerableCount: number;
   scannedAt: string;
+  status: string;
 }
 
 export const ScansPage: React.FC = () => {
@@ -145,13 +151,27 @@ export const ScansPage: React.FC = () => {
     if (organizationId !== undefined) void loadHistory(organizationId);
   };
 
+  const waitForScan = async (scanId: number) => {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      await new Promise(resolve => window.setTimeout(resolve, 1000));
+      const response = await apiClient.get<ScanResponse>(`/api/v1/scan/${scanId}`);
+      if (response.data.status === 'COMPLETED') {
+        displayResults(response.data);
+        message.success(`Scan complete: ${response.data.totalDependencies} dependencies checked, ${response.data.vulnerableDependencies} with advisories.`);
+        return;
+      }
+      if (response.data.status === 'FAILED') throw new Error(response.data.errorMessage || 'Scan failed.');
+    }
+    message.info('The scan is still running. Its status will appear in scan history.');
+  };
+
   const scanManifest: UploadProps['beforeUpload'] = (file) => {
     if (!productId) {
       message.warning('Select a product before submitting a manifest.');
       return Upload.LIST_IGNORE;
     }
-    if (!file.name.toLowerCase().endsWith('.xml')) {
-      message.error('Upload a Maven pom.xml file.');
+    if (!['pom.xml', 'package-lock.json', 'requirements.txt'].includes(file.name.toLowerCase())) {
+      message.error('Choose pom.xml, package-lock.json, or requirements.txt.');
       return Upload.LIST_IGNORE;
     }
     setManifest(file);
@@ -160,7 +180,7 @@ export const ScansPage: React.FC = () => {
 
   const submitManifest = async () => {
     if (!manifest || !productId) {
-      message.warning('Choose a product and a pom.xml file first.');
+      message.warning('Choose a product and a supported manifest first.');
       return;
     }
     const body = new FormData();
@@ -171,8 +191,8 @@ export const ScansPage: React.FC = () => {
       const response = await apiClient.post<ScanResponse>('/api/v1/scan/upload-pom', body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      displayResults(response.data);
-      message.success(`Discovered ${response.data.totalDependencies} Maven dependencies.`);
+      message.info('Scan queued. Checking progress…');
+      await waitForScan(response.data.scanId);
     } catch (error: any) {
       message.error(error.response?.data?.message ?? 'Manifest analysis failed.');
     } finally {
@@ -195,9 +215,9 @@ export const ScansPage: React.FC = () => {
         projectId: productId,
         dependencies: [values],
       });
-      displayResults(response.data);
+      message.info('Scan queued. Checking progress…');
+      await waitForScan(response.data.scanId);
       form.resetFields();
-      message.success('Dependency added to the scan inventory.');
     } catch (error: any) {
       message.error(error.response?.data?.message ?? 'Could not add this dependency.');
     } finally {
@@ -223,10 +243,12 @@ export const ScansPage: React.FC = () => {
       key: 'scannedAt',
       render: (value: string) => new Date(value).toLocaleString(),
     },
+    { title: 'Status', dataIndex: 'status', key: 'status', render: (status: string) => <Tag color={status === 'COMPLETED' ? 'green' : status === 'FAILED' ? 'red' : 'blue'}>{status}</Tag> },
     {
-      title: 'Vulnerability matching',
+      title: 'Advisory findings',
       key: 'matching',
-      render: () => <Tag color="default">Not available</Tag>,
+      render: (count: number) => count > 0 ? <Tag color="red">{count} components</Tag> : <Tag color="green">None found</Tag>,
+      dataIndex: 'vulnerableCount',
     },
   ];
 
@@ -240,8 +262,7 @@ export const ScansPage: React.FC = () => {
             </Text>
             <Title level={2} className="!mb-2 !mt-2 !text-slate-900">Scans</Title>
             <Paragraph className="!mb-0 max-w-2xl !text-base !text-slate-500">
-              Analyze Maven manifests or record dependencies manually. Scans currently discover
-              dependencies only; CVE matching is not enabled.
+              Scan Maven, npm, and pinned Python manifests against version-specific OSV advisories.
             </Paragraph>
           </div>
           <Button icon={<ReloadOutlined />} onClick={() => void loadWorkspace()} loading={loading}>
@@ -253,8 +274,8 @@ export const ScansPage: React.FC = () => {
           className="!mb-6"
           type="warning"
           showIcon
-          message="Dependency discovery only"
-          description="The current scan engine does not query vulnerability intelligence. A zero vulnerability count is not evidence that a product is secure."
+          message="Dependency and advisory scan"
+          description="Scans use OSV package identity and installed version matching. A zero result means no matching advisory was returned by OSV for this scan."
         />
 
         <Card className="!mb-6 !rounded-2xl !border-slate-200 !shadow-sm">
@@ -306,14 +327,13 @@ export const ScansPage: React.FC = () => {
                   label: <span><CloudUploadOutlined /> Maven manifest</span>,
                   children: (
                     <div className="max-w-2xl py-2">
-                      <Title level={5} className="!text-slate-900">Analyze a pom.xml</Title>
+                      <Title level={5} className="!text-slate-900">Analyze a dependency manifest</Title>
                       <Paragraph className="!text-slate-500">
-                        Extract direct dependencies with explicit group, artifact, and version fields.
-                        Maven property versions and transitive resolution are not evaluated yet.
+                        Supported: Maven pom.xml, npm package-lock.json, and pinned Python requirements.txt.
                       </Paragraph>
                       <Space wrap>
                         <Upload
-                          accept=".xml"
+                          accept=".xml,.json,.txt"
                           maxCount={1}
                           beforeUpload={scanManifest}
                           onRemove={() => setManifest(undefined)}
@@ -323,7 +343,7 @@ export const ScansPage: React.FC = () => {
                             status: 'done' as const,
                           }] : []}
                         >
-                          <Button icon={<CloudUploadOutlined />}>Choose pom.xml</Button>
+                          <Button icon={<CloudUploadOutlined />}>Choose manifest</Button>
                         </Upload>
                         <Button
                           type="primary"
@@ -333,7 +353,7 @@ export const ScansPage: React.FC = () => {
                           disabled={!manifest || !selectedProduct}
                           className="!bg-indigo-600"
                         >
-                          Analyze manifest
+                          Scan dependencies
                         </Button>
                       </Space>
                     </div>
@@ -404,7 +424,9 @@ export const ScansPage: React.FC = () => {
                   {selectedProduct?.name}: {result.totalDependencies} dependencies discovered
                 </Text>
               </div>
-              <Tag color="gold">CVE matching not enabled</Tag>
+              <Tag color={result.vulnerableDependencies ? 'red' : 'green'}>
+                {result.vulnerableDependencies ? `${result.vulnerableDependencies} components matched` : 'No matching advisory returned'}
+              </Tag>
             </div>
             <Table
               rowKey={(row) => `${row.groupId}:${row.artifactId}:${row.version}`}
@@ -412,9 +434,12 @@ export const ScansPage: React.FC = () => {
               pagination={{ pageSize: 10, showSizeChanger: true }}
               scroll={{ x: true }}
               columns={[
-                { title: 'Package', key: 'package', render: (_, row) => `${row.groupId}:${row.artifactId}` },
+                { title: 'Ecosystem', dataIndex: 'ecosystem', key: 'ecosystem' },
+                { title: 'Package', key: 'package', render: (_, row) => row.artifactId },
                 { title: 'Version', dataIndex: 'version', key: 'version' },
-                { title: 'Analysis result', key: 'status', render: () => 'Inventory captured' },
+                { title: 'Findings', key: 'status', render: (_, row) => row.vulnerabilities?.length
+                  ? <Space wrap>{row.vulnerabilities.map((v) => <Tag key={v.cveId} color={v.severity === 'CRITICAL' ? 'red' : v.severity === 'HIGH' ? 'orange' : 'gold'}>{v.cveId}</Tag>)}</Space>
+                  : <Tag color="green">No matching OSV advisory</Tag> },
               ]}
             />
           </Card>

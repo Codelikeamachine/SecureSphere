@@ -31,6 +31,8 @@ export const AdminUsersPage: React.FC = () => {
   const [organizationId, setOrganizationId] = useState<number>();
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
+  const activeOrganization = organizations.find(o => o.id === organizationId);
+  const canEditRoles = ['OWNER', 'ADMIN'].includes(activeOrganization?.role ?? '');
 
   useEffect(() => {
     const loadOrganizations = async () => {
@@ -70,6 +72,16 @@ export const AdminUsersPage: React.FC = () => {
     void loadMembers();
   }, [organizationId]);
 
+  const updateRole = async (member: Member, role: string) => {
+    try {
+      await apiClient.patch(`/api/v1/organizations/${organizationId}/members/${member.userId}/role`, { role });
+      setMembers(items => items.map(item => item.userId === member.userId ? { ...item, role } : item));
+      message.success('Member role updated.');
+    } catch (error: any) {
+      message.error(error.response?.data?.message ?? 'Could not update the member role.');
+    }
+  };
+
   const columns = [
     { title: 'Name', dataIndex: 'username', key: 'username' },
     { title: 'Email', dataIndex: 'email', key: 'email' },
@@ -77,9 +89,14 @@ export const AdminUsersPage: React.FC = () => {
       title: 'Organization role',
       dataIndex: 'role',
       key: 'role',
-      render: (role: string) => (
-        <Tag color={roleColors[role] ?? 'default'}>{role.replace('_', ' ')}</Tag>
-      ),
+      render: (role: string, member: Member) => canEditRoles
+        ? <Select size="small" value={role} className="min-w-40" options={
+            (activeOrganization?.role === 'OWNER'
+              ? ['OWNER', 'ADMIN', 'SECURITY_ADMIN', 'SECURITY', 'DEVELOPER', 'VIEWER']
+              : ['SECURITY', 'DEVELOPER', 'VIEWER'])
+              .map(value => ({ value, label: value.replace(/_/g, ' ') }))
+          } onChange={value => void updateRole(member, value)} />
+        : <Tag color={roleColors[role] ?? 'default'}>{role.replace(/_/g, ' ')}</Tag>,
     },
   ];
 
@@ -109,8 +126,8 @@ export const AdminUsersPage: React.FC = () => {
           className="!mb-6"
           type="info"
           showIcon
-          message="Read-only member directory"
-          description="Invitations, role changes, and member removal are not yet available in the organization API."
+          message="Organization role controls"
+          description="Owners can manage all roles. Admins can grant security, developer, and viewer access. Users must have registered accounts before they can join an organization."
         />
 
         <Card className="!rounded-2xl !border-slate-200 !shadow-sm">

@@ -41,9 +41,11 @@ public class Project {
             joinColumns = @JoinColumn(name = "project_id"),
             inverseJoinColumns = @JoinColumn(name = "dependency_id")
     )
+    @Builder.Default
     private Set<Dependency> dependencies = new HashSet<>();
 
     @ManyToMany(mappedBy = "projects")
+    @Builder.Default
     private Set<AppUser> users = new HashSet<>();
 
     @PrePersist

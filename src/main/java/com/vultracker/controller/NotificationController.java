@@ -1,6 +1,7 @@
 package com.vultracker.controller;
 
 import com.vultracker.model.Notification;
+import com.vultracker.dto.NotificationDTO;
 import com.vultracker.model.AppUser;
 import com.vultracker.repository.NotificationRepository;
 import com.vultracker.repository.AppUserRepository;
@@ -15,7 +16,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/notifications", "/api/v1/notifications"})
-@CrossOrigin(origins = "http://localhost:5173")
 public class NotificationController {
 
     private final NotificationRepository notificationRepository;
@@ -27,12 +27,15 @@ public class NotificationController {
     }
 
     @GetMapping
-    public List<Notification> list(@AuthenticationPrincipal UserDetails userDetails) {
+    public List<NotificationDTO> list(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
             throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        return notificationRepository.findTop20ByUserOrderByCreatedAtDesc(user);
+        return notificationRepository.findTop20ByUserOrderByCreatedAtDesc(user).stream()
+                .map(notification -> new NotificationDTO(notification.getId(), notification.getMessage(),
+                        notification.isRead(), notification.getCreatedAt()))
+                .toList();
     }
 
     @PostMapping("/{id}/read")

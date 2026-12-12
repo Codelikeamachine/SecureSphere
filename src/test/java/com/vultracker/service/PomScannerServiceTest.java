@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PomScannerServiceTest {
 
@@ -34,5 +35,12 @@ class PomScannerServiceTest {
         assertEquals("org.example", dependencies.get(0).getGroupId());
         assertEquals("example-library", dependencies.get(0).getArtifactId());
         assertEquals("1.2.3", dependencies.get(0).getVersion());
+    }
+
+    @Test
+    void rejectsPomFilesContainingDoctypeDeclarations() {
+        String pom = "<!DOCTYPE project [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><project><dependencies>&xxe;</dependencies></project>";
+        assertThrows(org.dom4j.DocumentException.class, () -> pomScannerService.extractDependencies(
+                new ByteArrayInputStream(pom.getBytes(StandardCharsets.UTF_8))));
     }
 }

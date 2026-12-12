@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Spin } from 'antd';
 import { LoginPage } from './pages/LoginPage';
@@ -11,6 +11,8 @@ import { CveSearch } from './pages/CveSearch';
 import { ScansPage } from './pages/ScansPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Header } from './components/Header';
+import apiClient from './services/apiClient';
+import { setSession, markSessionInitialized } from './hooks/useSession';
 
 const LoadingSpinner = () => (
   <div className="flex items-center justify-center min-h-screen">
@@ -18,7 +20,20 @@ const LoadingSpinner = () => (
   </div>
 );
 
+let sessionBootstrap: Promise<void> | undefined;
+
 export default function App() {
+  useEffect(() => {
+    let active = true;
+    sessionBootstrap ??= apiClient.post('/api/v1/auth/refresh').then(({ data }) => {
+      if (data.accessToken) setSession({
+        token: data.accessToken, username: data.username ?? null, roles: data.roles ?? [],
+        passwordSetupRequired: Boolean(data.passwordSetupRequired), isInitialized: true,
+      });
+    }).catch(() => undefined).finally(() => markSessionInitialized());
+    sessionBootstrap.then(() => { if (active) markSessionInitialized(); });
+    return () => { active = false; };
+  }, []);
   const withWorkspace = (page: React.ReactNode) => (
     <ProtectedRoute>
       <Header>{page}</Header>

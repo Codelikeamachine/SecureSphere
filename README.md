@@ -36,7 +36,7 @@ SecureSphere is a full-stack platform with:
 - Persistence with JPA + Liquibase migrations.
 - Metrics exposure through Spring Actuator and Prometheus.
 
-The current MVP increment implements organization onboarding, organization-scoped product creation and listing, server-side tenant membership checks, Maven dependency inventory scans, and keyword search against the public NVD API. Repository integrations, dependency-to-advisory matching, asynchronous scheduled scans, persistent vulnerability findings, and remediation workflows remain planned work. Scan results are not a security verdict, and public CVE search results are not matched against products.
+The working MVP includes organization onboarding, organization-scoped products, member role management, tenant-checked APIs, asynchronous manifest scans, npm/Maven/pinned-Python dependency discovery, OSV advisory matching, persistent scan history and findings, assignment/status workflows, daily rescans of recorded inventory, and NVD CVE search. Repository OAuth, email invitations, comments/evidence, export reports, and SAST/secret/container scanners remain future increments. Advisory coverage depends on OSV data; a scan is not a guarantee that a product is secure.
 
 ## Architecture Diagram
 
@@ -58,7 +58,7 @@ Detailed architecture and request flows: `docs/architecture.md`.
 
 Backend:
 
-- Java 25
+- Java 17+
 - Spring Boot 3.5.x
 - Spring Security (JWT)
 - Spring Data JPA + Hibernate
@@ -95,7 +95,7 @@ vulnerability-tracker/
 
 Prerequisites:
 
-- JDK 25+
+- JDK 17+
 - Maven or Maven Wrapper
 
 ```powershell
@@ -141,11 +141,16 @@ Primary backend config: `src/main/resources/application.properties`
 | `DB_DRIVER` | JDBC driver class | `org.h2.Driver` |
 | `DB_USERNAME` | DB username | `sa` |
 | `DB_PASSWORD` | DB password | empty |
-| `JWT_SECRET` | JWT signing key | local dev placeholder |
+| `JWT_SECRET` | JWT signing key (32+ bytes) | random per-process development key; required in production |
 | `JWT_ACCESS_TOKEN_TTL_SECONDS` | Access token TTL | `900` |
 | `REFRESH_TOKEN_TTL_HOURS` | Refresh token TTL | `168` |
 | `AUTH_COOKIE_SECURE` | Secure cookie toggle | `false` |
 | `NVD_API_KEY` | NVD API key | empty |
+| `OSV_BASE_URL` | OSV API endpoint | `https://api.osv.dev/v1` |
+| `DAILY_SCAN_CRON` | Daily scan time in UTC | `0 0 2 * * *` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated web origins | local Vite origins |
+
+Set a private random `JWT_SECRET` for persistent local sessions. The production profile refuses to start without it and enables secure refresh cookies.
 
 Frontend API base URL is controlled by `VITE_API_URL` (used in `frontend/src/services/apiClient.ts`).
 
@@ -194,7 +199,9 @@ npm run build
 
 ## Roadmap
 
-- Improve dependency-to-CVE matching depth in scan pipeline.
-- Expand API-level and UI-level test coverage.
-- Add role-based UI controls for administrative operations.
+- GitHub App/OAuth repository connections and safe archive retrieval.
+- Invitations, teams, comments, remediation evidence, and finding history.
+- Resilient distributed scan queues, retries, worker isolation, and scan cancellation.
+- Rich reports and exports, notification preferences, and audit log administration.
+- Add Gradle, Go, .NET, richer Python lockfile parsing, SAST, and secret scanning.
 - Add deployment manifests for staging/production environments.

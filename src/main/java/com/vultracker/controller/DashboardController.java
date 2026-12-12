@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping({"/api/dashboard", "/api/v1/dashboard"})
-@CrossOrigin(origins = "http://localhost:5173")
 public class DashboardController {
 
     private final VulnerabilityTrackingService trackingService;

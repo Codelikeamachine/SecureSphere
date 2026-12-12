@@ -11,7 +11,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping({"/api/search", "/api/v1/search"})
-@CrossOrigin(origins = "http://localhost:5173")
 public class SearchController {
 
     private final NvdClientService nvdClientService;

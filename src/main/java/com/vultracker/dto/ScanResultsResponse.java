@@ -15,5 +15,8 @@ public class ScanResultsResponse {
     private int totalDependencies;
     private int vulnerableDependencies;
     private List<ScanResultDTO> results;
+    private Long scanId;
+    private String status;
+    private String errorMessage;
 }
 

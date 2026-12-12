@@ -36,6 +36,20 @@ public class ScanHistory {
     @Column(name = "scanned_at", nullable = false)
     private LocalDateTime scannedAt;
 
+    @Column(nullable = false, length = 24)
+    @Builder.Default
+    private String status = "COMPLETED";
+
+    @Column(name = "error_message", length = 1000)
+    private String errorMessage;
+
+    @Column(name = "finished_at")
+    private LocalDateTime finishedAt;
+
+    @Lob
+    @Column(name = "results_json")
+    private String resultsJson;
+
     @PrePersist
     protected void onCreate() {
         scannedAt = LocalDateTime.now();

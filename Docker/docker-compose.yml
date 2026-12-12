@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: vulnerability_tracker
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -32,7 +32,7 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       DB_DRIVER: org.postgresql.Driver
-      JWT_SECRET: VulnerabilityTrackerSecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLong
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the environment or a local .env file}
       JAVA_OPTS: -Xmx512m -Xms256m
     ports:
       - "8080:8080"

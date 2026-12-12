@@ -38,6 +38,7 @@ public class Dependency {
             joinColumns = @JoinColumn(name = "dependency_id"),
             inverseJoinColumns = @JoinColumn(name = "vulnerability_id")
     )
+    @Builder.Default
     private Set<Vulnerability> vulnerabilities = new HashSet<>();
 
     public String getFullName() {
