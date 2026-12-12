@@ -2,8 +2,6 @@ package com.vultracker.service;
 
 import com.vultracker.exception.ValidationException;
 import com.vultracker.model.AppUser;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -17,7 +15,6 @@ import static com.vultracker.util.Constants.*;
 @Service
 public class RegOnboardingService {
 
-    private static final Logger logger = LoggerFactory.getLogger(RegOnboardingService.class);
     private final JavaMailSender mailSender;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -60,8 +57,7 @@ public class RegOnboardingService {
 
     private void sendTemporaryPasswordEmail(AppUser user, String temporaryPassword) {
         if (!mailEnabled) {
-            logger.warn("Mail is disabled. Temporary password for user '{}' is: {}", user.getUsername(), temporaryPassword);
-            return;
+            throw new ValidationException("Email delivery is disabled", EMAIL_DELIVERY_FAILED);
         }
 
         try {
@@ -85,4 +81,3 @@ public class RegOnboardingService {
         return message;
     }
 }
-

@@ -23,13 +23,16 @@ services:
 
   # Vulnerability Tracker Application
   app:
-    build: ..
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
     container_name: vultracker-app
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vulnerability_tracker
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      APP_JWT_SECRET: VulnerabilityTrackerSecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLong
+      DB_DRIVER: org.postgresql.Driver
+      JWT_SECRET: VulnerabilityTrackerSecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLong
       JAVA_OPTS: -Xmx512m -Xms256m
     ports:
       - "8080:8080"
@@ -68,4 +71,3 @@ volumes:
 networks:
   vultracker-network:
     driver: bridge
-

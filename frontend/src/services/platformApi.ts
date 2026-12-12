@@ -7,6 +7,7 @@ export interface LoginRequest {
 
 export interface RegisterRequest extends LoginRequest {
   email: string;
+  organizationName: string;
 }
 
 export interface LoginResponse {
@@ -25,4 +26,3 @@ export const authApi = {
   refresh: () => apiClient.post<LoginResponse>('/api/v1/auth/refresh'),
   validate: () => apiClient.get<{ valid: boolean; username: string; role: string }>('/api/v1/auth/validate'),
 };
-

@@ -15,8 +15,13 @@ public class RegisterRequest {
     @Email
     private String email;
 
+    @Size(max = 150)
+    private String organizationName;
+
     private Set<String> role;
 
+    @NotBlank
+    @Size(min = 8, max = 72)
     private String password;
 
     public String getUsername() {
@@ -33,6 +38,14 @@ public class RegisterRequest {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getOrganizationName() {
+        return organizationName;
+    }
+
+    public void setOrganizationName(String organizationName) {
+        this.organizationName = organizationName;
     }
 
     public String getPassword() {

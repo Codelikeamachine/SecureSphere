@@ -1,30 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { Card, Form, Input, Button, message, Row, Col, Alert } from 'antd';
-import { UserOutlined, LockOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Alert, Button, Card, Form, Input, message, Typography } from 'antd';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { setSession } from '../hooks/useSession';
+
+const { Title, Text } = Typography;
 
 export const LoginPage: React.FC = () => {
   const [form] = Form.useForm();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    // Check if already logged in
-    const token = localStorage.getItem('vultracker.session');
-    if (token) {
-      try {
-        const session = JSON.parse(token);
-        if (session.token) {
-          navigate(session.passwordSetupRequired ? '/first-login-password' : '/dashboard');
-        }
-      } catch (e) {
-        // Invalid session, continue to login
-      }
-    }
-  }, [navigate]);
 
   const onFinish = async (values: { username: string; password: string }) => {
     setError(null);
@@ -65,132 +52,79 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
-      <Row gutter={[32, 32]} justify="center" align="middle" className="w-full max-w-5xl">
-        {/* Left - Marketing */}
-        <Col xs={24} md={12} className="text-white">
-          <div className="space-y-6">
-            <h1 className="text-5xl font-bold">VulTracker</h1>
-            <p className="text-xl text-white/90">
-              Enterprise Vulnerability Management Platform
-            </p>
-
-            <div className="space-y-4 mt-8">
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">🔐</div>
-                <div>
-                  <h3 className="font-bold text-lg">Secure Authentication</h3>
-                  <p className="text-white/80">Session-based, enterprise-grade security</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">👥</div>
-                <div>
-                  <h3 className="font-bold text-lg">Role-Based Access</h3>
-                  <p className="text-white/80">Admin, Security, Developer, Viewer roles</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">📊</div>
-                <div>
-                  <h3 className="font-bold text-lg">Real-time Tracking</h3>
-                  <p className="text-white/80">Monitor CVEs and manage vulnerabilities</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="text-3xl">🎯</div>
-                <div>
-                  <h3 className="font-bold text-lg">Project Management</h3>
-                  <p className="text-white/80">Organize and track by project</p>
-                </div>
-              </div>
-            </div>
+    <div className="flex min-h-screen bg-slate-950">
+      <section className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white lg:flex">
+        <div className="absolute -right-36 -top-32 h-[34rem] w-[34rem] rounded-full border border-indigo-400/20" />
+        <div className="absolute -right-16 -top-12 h-[27rem] w-[27rem] rounded-full border border-indigo-400/20" />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-xl font-bold">S</div>
+            <span className="text-lg font-semibold">SecureSphere</span>
           </div>
-        </Col>
+        </div>
+        <div className="relative max-w-xl">
+          <div className="mb-5 text-sm font-semibold uppercase tracking-[0.2em] text-indigo-300">
+            Product security, in one place
+          </div>
+          <h1 className="mb-5 text-5xl font-semibold leading-tight tracking-tight">
+            Secure every product. Manage every risk.
+          </h1>
+          <p className="max-w-lg text-lg leading-8 text-slate-300">
+            Bring your product portfolio into a workspace built for security and engineering teams.
+          </p>
+        </div>
+        <Text className="relative !text-xs !text-slate-500">SecureSphere · Product security management</Text>
+      </section>
 
-        {/* Right - Form */}
-        <Col xs={24} sm={20} md={12}>
-          <Card className="shadow-2xl rounded-lg" style={{ backgroundColor: '#ffffff' }}>
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-gray-900">Login</h2>
-              <p className="text-gray-600 mt-2">Enter your credentials to continue</p>
+      <main className="flex flex-1 items-center justify-center bg-slate-50 px-5 py-12">
+        <Card className="w-full max-w-md !rounded-2xl !border-slate-200 !shadow-xl !shadow-slate-200/50">
+          <div className="mb-8">
+            <div className="mb-2 flex items-center gap-2 lg:hidden">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white">S</span>
+              <span className="font-semibold text-slate-900">SecureSphere</span>
             </div>
+            <Title level={3} className="!mb-2 !text-slate-900">Welcome back</Title>
+            <Text className="!text-slate-500">Sign in to your product security workspace.</Text>
+          </div>
 
-            {error && <Alert message={error} type="error" showIcon className="mb-4" />}
+          {error && <Alert message={error} type="error" showIcon className="!mb-5" />}
 
-            <Form
-              form={form}
-              layout="vertical"
-              onFinish={onFinish}
-              autoComplete="off"
-              disabled={loading}
+          <Form form={form} layout="vertical" onFinish={onFinish} autoComplete="on" disabled={loading}>
+            <Form.Item
+              label="Username"
+              name="username"
+              rules={[{ required: true, message: 'Enter your username' }]}
             >
-              <Form.Item
-                label="Username"
-                name="username"
-                rules={[
-                  { required: true, message: 'Username is required' },
-                  { min: 2, message: 'Username must be at least 2 characters' },
-                ]}
+              <Input prefix={<UserOutlined />} placeholder="Your username" size="large" />
+            </Form.Item>
+
+            <Form.Item
+              label="Password"
+              name="password"
+              rules={[{ required: true, message: 'Enter your password' }]}
+            >
+              <Input.Password prefix={<LockOutlined />} placeholder="Your password" size="large" />
+            </Form.Item>
+
+            <Form.Item className="!mb-5 !mt-7">
+              <Button
+                type="primary"
+                htmlType="submit"
+                block
+                size="large"
+                loading={loading}
+                className="!h-11 !rounded-lg !bg-indigo-600"
               >
-                <Input
-                  prefix={<UserOutlined />}
-                  placeholder="Enter username (min 2 chars)"
-                  size="large"
-                />
-              </Form.Item>
+                Sign in
+              </Button>
+            </Form.Item>
+          </Form>
 
-              <Form.Item
-                label="Password"
-                name="password"
-                rules={[
-                  { required: true, message: 'Password is required' },
-                  { min: 4, message: 'Password must be at least 4 characters' },
-                ]}
-              >
-                <Input.Password
-                  prefix={<LockOutlined />}
-                  placeholder="Enter password (min 4 chars)"
-                  size="large"
-                />
-              </Form.Item>
-
-              <Form.Item>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  block
-                  size="large"
-                  loading={loading}
-                  style={{ backgroundColor: '#7c3aed', borderColor: '#7c3aed' }}
-                >
-                  {loading ? 'Signing In...' : 'Sign In'}
-                </Button>
-              </Form.Item>
-            </Form>
-
-            <div className="text-center pt-4 border-t border-gray-200">
-              <p className="text-gray-600">
-                Don't have an account?{' '}
-                <a href="/register" className="text-blue-600 font-bold hover:underline">
-                  Register here
-                </a>
-              </p>
-            </div>
-
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <p className="text-sm text-blue-900 font-semibold mb-2">First Login Credentials:</p>
-              <p className="text-sm text-blue-800">Super Admin Username: <code>sa</code></p>
-              <p className="text-sm text-blue-800">Use the temporary password sent to your email.</p>
-            </div>
-          </Card>
-        </Col>
-      </Row>
+          <div className="border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
+            New to SecureSphere? <Link to="/register" className="font-semibold text-indigo-600">Create an organization</Link>
+          </div>
+        </Card>
+      </main>
     </div>
   );
 };
-

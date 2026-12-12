@@ -10,4 +10,6 @@ import java.util.List;
 @Repository
 public interface ScanHistoryRepository extends JpaRepository<ScanHistory, Long> {
     List<ScanHistory> findByUserOrderByScannedAtDesc(AppUser user);
+
+    List<ScanHistory> findByUserAndProjectIdInOrderByScannedAtDesc(AppUser user, List<Long> projectIds);
 }

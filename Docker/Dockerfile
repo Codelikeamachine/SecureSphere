@@ -1,25 +1,25 @@
 # Multi-stage build: Build backend with integrated frontend
 
 # Stage 1: Build the application and frontend
-FROM eclipse-temurin:17-jdk-alpine AS builder
+FROM eclipse-temurin:25-jdk-alpine AS builder
 
 RUN apk add --no-cache maven curl bash
 
 WORKDIR /app
 
 # Copy project files
-COPY ../pom.xml .
-COPY ../mvnw .
+COPY pom.xml .
+COPY mvnw .
 COPY mvnw.cmd .
-COPY ../.mvn .mvn
-COPY ../src ./src
-COPY ../frontend ./frontend
+COPY .mvn .mvn
+COPY src ./src
+COPY frontend ./frontend
 
 # Build with Maven (includes frontend build via frontend-maven-plugin)
 RUN mvn clean package -DskipTests
 
 # Stage 2: Runtime image
-FROM eclipse-temurin:17-jdk-alpine
+FROM eclipse-temurin:25-jdk-alpine
 
 # Install curl for health checks
 RUN apk add --no-cache curl
@@ -41,4 +41,3 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
 
 # Run the application
 ENTRYPOINT ["java", "-Xmx512m", "-Xms256m", "-jar", "app.jar"]
-

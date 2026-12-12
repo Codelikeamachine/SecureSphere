@@ -1,7 +1,10 @@
 package com.vultracker.controller;
 
-import com.vultracker.dto.ScanResultDTO;
-import com.vultracker.service.PomScannerService;
+import com.vultracker.dto.CVEVulnerabilityDTO;
+import com.vultracker.service.NvdClientService;
+import org.springframework.http.HttpStatus;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,16 +14,17 @@ import java.util.List;
 @CrossOrigin(origins = "http://localhost:5173")
 public class SearchController {
 
-    private final PomScannerService pomScannerService;
+    private final NvdClientService nvdClientService;
 
-    public SearchController(PomScannerService pomScannerService) {
-        this.pomScannerService = pomScannerService;
+    public SearchController(NvdClientService nvdClientService) {
+        this.nvdClientService = nvdClientService;
     }
 
     @GetMapping
-    public List<ScanResultDTO> search(@RequestParam("query") String keyword) {
-        // This is a simplified implementation
-        // In a real application, you would search for vulnerabilities by keyword
-        return List.of();
+    public List<CVEVulnerabilityDTO> search(@RequestParam("query") String keyword) {
+        if (!StringUtils.hasText(keyword) || keyword.length() > 200) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search query must be between 1 and 200 characters");
+        }
+        return nvdClientService.searchCves(keyword.trim());
     }
 }

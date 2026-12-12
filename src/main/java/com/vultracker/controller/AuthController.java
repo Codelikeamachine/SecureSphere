@@ -9,15 +9,19 @@ import com.vultracker.model.Role;
 import com.vultracker.model.AppUser;
 import com.vultracker.model.UserRole;
 import com.vultracker.model.RefreshToken;
+import com.vultracker.model.Organization;
+import com.vultracker.model.OrganizationMembership;
+import com.vultracker.model.MembershipRole;
 import com.vultracker.repository.AppUserRepository;
 import com.vultracker.repository.RefreshTokenRepository;
 import com.vultracker.repository.RoleRepository;
+import com.vultracker.repository.OrganizationRepository;
+import com.vultracker.repository.OrganizationMembershipRepository;
 import com.vultracker.exception.AuthenticationException;
 import com.vultracker.exception.ConflictException;
 import com.vultracker.security.JwtUtils;
 import com.vultracker.security.UserDetailsImpl;
 import com.vultracker.service.RefreshTokenService;
-import com.vultracker.service.RegOnboardingService;
 import com.vultracker.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +34,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.Cookie;
@@ -54,6 +59,12 @@ public class AuthController {
     RoleRepository roleRepository;
 
     @Autowired
+    OrganizationRepository organizationRepository;
+
+    @Autowired
+    OrganizationMembershipRepository organizationMembershipRepository;
+
+    @Autowired
     PasswordEncoder encoder;
 
     @Autowired
@@ -64,9 +75,6 @@ public class AuthController {
 
     @Autowired
     RefreshTokenRepository refreshTokenRepository;
-
-    @Autowired
-    RegOnboardingService regOnboardingService;
 
     @Value("${app.auth.cookie-secure:${app.auth.cookie.secure:false}}")
     private boolean appAuthCookieSecure;
@@ -106,6 +114,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @Transactional
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByUsername(registerRequest.getUsername())) {
             return ResponseEntity
@@ -123,9 +132,8 @@ public class AuthController {
         AppUser user = new AppUser();
         user.setUsername(registerRequest.getUsername());
         user.setEmail(registerRequest.getEmail());
-        String temporaryPassword = regOnboardingService.issueTemporaryPassword(user);
-        user.setPasswordHash(encoder.encode(temporaryPassword));
-        user.setPasswordSetupRequired(true);
+        user.setPasswordHash(encoder.encode(registerRequest.getPassword()));
+        user.setPasswordSetupRequired(false);
         user.setRole(Role.VIEWER);
 
         UserRole viewerRole = roleRepository.findByName(Role.VIEWER)
@@ -134,7 +142,22 @@ public class AuthController {
 
         userRepository.save(user);
 
-        return ResponseEntity.ok(new MessageResponse("User registered successfully. A temporary password has been sent to email."));
+        String organizationName = registerRequest.getOrganizationName();
+        if (organizationName == null || organizationName.isBlank()) {
+            organizationName = registerRequest.getUsername().trim() + " Workspace";
+        } else {
+            organizationName = organizationName.trim();
+        }
+        Organization organization = organizationRepository.save(Organization.builder()
+                .name(organizationName)
+                .build());
+        organizationMembershipRepository.save(OrganizationMembership.builder()
+                .organization(organization)
+                .user(user)
+                .role(MembershipRole.OWNER)
+                .build());
+
+        return ResponseEntity.ok(new MessageResponse("Account and organization created successfully."));
     }
 
     @PostMapping("/refresh")

@@ -28,6 +28,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     @Autowired
     private UserDetailsServiceImpl userDetailsService;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     private static final Logger logger = LoggerFactory.getLogger(AuthTokenFilter.class);
 
     @Override
@@ -62,7 +65,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                                 .status(HttpServletResponse.SC_FORBIDDEN)
                                 .path(request.getRequestURI())
                                 .build();
-                        new ObjectMapper().writeValue(response.getWriter(), body);
+                        objectMapper.writeValue(response.getWriter(), body);
                         return;
                     }
                 } catch (Exception e) {
@@ -83,7 +86,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                     .status(HttpServletResponse.SC_UNAUTHORIZED)
                     .path(request.getRequestURI())
                     .build();
-            new ObjectMapper().writeValue(response.getWriter(), body);
+            objectMapper.writeValue(response.getWriter(), body);
             return;
         }
 

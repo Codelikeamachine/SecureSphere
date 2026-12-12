@@ -247,4 +247,112 @@
         </update>
     </changeSet>
 
+    <changeSet id="16" author="securesphere">
+        <createTable tableName="organization">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            INSERT INTO organization (name, created_at)
+            SELECT CONCAT('Legacy Product ', id), CURRENT_TIMESTAMP
+            FROM project;
+        </sql>
+        <sql>
+            INSERT INTO organization (name, created_at)
+            SELECT CONCAT('Legacy Workspace - ', u.username), CURRENT_TIMESTAMP
+            FROM app_user u
+            WHERE NOT EXISTS (SELECT 1 FROM user_project up WHERE up.user_id = u.id);
+        </sql>
+        <createTable tableName="organization_membership">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_org_membership_org"
+                             referencedTableName="organization" referencedColumnNames="id"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_org_membership_user"
+                             referencedTableName="app_user" referencedColumnNames="id"/>
+            </column>
+            <column name="role" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="organization_membership"
+                             columnNames="organization_id, user_id"
+                             constraintName="uk_org_membership_user_org"/>
+        <createIndex tableName="organization_membership" indexName="idx_org_membership_user">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="17" author="securesphere">
+        <addColumn tableName="project">
+            <column name="organization_id" type="BIGINT"/>
+        </addColumn>
+        <sql>
+            UPDATE project p
+            SET organization_id = (SELECT o.id
+                                   FROM organization o
+                                   WHERE o.name = CONCAT('Legacy Product ', p.id));
+        </sql>
+        <addNotNullConstraint tableName="project" columnName="organization_id" columnDataType="BIGINT"/>
+        <addForeignKeyConstraint baseTableName="project" baseColumnNames="organization_id"
+                                 constraintName="fk_project_organization"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <createIndex tableName="project" indexName="idx_project_organization">
+            <column name="organization_id"/>
+        </createIndex>
+        <sql>
+            INSERT INTO organization_membership (organization_id, user_id, role, created_at)
+            SELECT o.id, u.id,
+                   CASE
+                       WHEN u.role = 'SUPER_ADMIN' THEN 'OWNER'
+                       WHEN u.role = 'ADMIN' THEN 'ADMIN'
+                       WHEN u.role = 'SECURITY' THEN 'SECURITY_ADMIN'
+                       WHEN u.role = 'DEVELOPER' THEN 'DEVELOPER'
+                       ELSE 'VIEWER'
+                   END,
+                   CURRENT_TIMESTAMP
+            FROM user_project up
+            JOIN app_user u ON u.id = up.user_id
+            JOIN organization o ON o.name = CONCAT('Legacy Product ', up.project_id);
+        </sql>
+        <sql>
+            INSERT INTO organization_membership (organization_id, user_id, role, created_at)
+            SELECT o.id, u.id,
+                   CASE
+                       WHEN u.role = 'SUPER_ADMIN' THEN 'OWNER'
+                       WHEN u.role = 'ADMIN' THEN 'ADMIN'
+                       WHEN u.role = 'SECURITY' THEN 'SECURITY_ADMIN'
+                       WHEN u.role = 'DEVELOPER' THEN 'DEVELOPER'
+                       ELSE 'VIEWER'
+                   END,
+                   CURRENT_TIMESTAMP
+            FROM app_user u
+            JOIN organization o ON o.name = CONCAT('Legacy Workspace - ', u.username)
+            WHERE NOT EXISTS (SELECT 1 FROM user_project up WHERE up.user_id = u.id);
+        </sql>
+        <sql>
+            INSERT INTO organization_membership (organization_id, user_id, role, created_at)
+            SELECT o.id, sa.id, 'OWNER', CURRENT_TIMESTAMP
+            FROM project p
+            JOIN organization o ON o.name = CONCAT('Legacy Product ', p.id)
+            CROSS JOIN app_user sa
+            WHERE sa.username = 'sa'
+              AND NOT EXISTS (SELECT 1 FROM user_project up WHERE up.project_id = p.id);
+        </sql>
+    </changeSet>
+
 </databaseChangeLog>

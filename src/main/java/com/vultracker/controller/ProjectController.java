@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping({"/api/projects", "/api/v1/projects"})
+@RequestMapping({"/api/projects", "/api/v1/projects", "/api/products", "/api/v1/products"})
 @CrossOrigin(origins = "http://localhost:5173")
 public class ProjectController {
 
@@ -28,12 +28,15 @@ public class ProjectController {
     }
 
     @GetMapping
-    public List<ProjectDTO> list(@AuthenticationPrincipal UserDetails userDetails) {
+    public List<ProjectDTO> list(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(required = false) Long organizationId
+    ) {
         if (userDetails == null) {
             throw new AuthenticationException("User not authenticated");
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        return projectService.listProjects(user);
+        return projectService.listProjects(user, organizationId);
     }
 
     @PostMapping
