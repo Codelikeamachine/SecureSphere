@@ -16,7 +16,7 @@ function emit() {
 }
 
 export function setSession(state: SessionState) {
-  currentState = { ...state, isInitialized: true };
+  currentState = { ...state, roles: [...state.roles], isInitialized: true };
   emit();
 }
 
@@ -36,7 +36,7 @@ export function markSessionInitialized() {
 }
 
 export function getSession() {
-  return { ...currentState, updateToken };
+  return { ...currentState, roles: [...currentState.roles], updateToken };
 }
 
 export function useSession() {
@@ -51,6 +51,7 @@ export function useSession() {
 
   return {
     ...state,
+    roles: [...state.roles],
     isAuthenticated: Boolean(state.token),
     login: (session: SessionState) => setSession(session),
     logout: clearSession,

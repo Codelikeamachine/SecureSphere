@@ -8,14 +8,16 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
  */
 public class PasswordHashGenerator {
     public static void main(String[] args) {
+        if (args == null || args.length != 1 || args[0] == null || args[0].isBlank()) {
+            throw new IllegalArgumentException("Usage: PasswordHashGenerator <password>");
+        }
+
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(10);
-        
-        String password = args.length > 0 ? args[0] : "admin";
+        String password = args[0];
         String hash = encoder.encode(password);
-        
-        System.out.println("Password: " + password);
+
         System.out.println("BCrypt Hash: " + hash);
-        
+
         // Verify it works
         boolean matches = encoder.matches(password, hash);
         System.out.println("Verification: " + (matches ? "✓ CORRECT" : "✗ FAILED"));

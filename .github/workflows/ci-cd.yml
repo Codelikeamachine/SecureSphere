@@ -46,6 +46,10 @@ jobs:
       working-directory: frontend
       run: npm run type-check
 
+    - name: Test frontend with coverage
+      working-directory: frontend
+      run: npm run test:coverage
+
     - name: Build frontend
       working-directory: frontend
       run: npm run build
@@ -67,8 +71,19 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: test-results
-        path: target/surefire-reports/
+        name: backend-test-and-coverage-results
+        path: |
+          target/surefire-reports/
+          target/site/jacoco/
+        if-no-files-found: ignore
+
+    - name: Archive Frontend Coverage
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: frontend-coverage
+        path: frontend/coverage/
+        if-no-files-found: ignore
 
   security:
     runs-on: ubuntu-latest
