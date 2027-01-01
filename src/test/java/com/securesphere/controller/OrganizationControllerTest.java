@@ -66,7 +66,7 @@ class OrganizationControllerTest {
         assertEquals(MembershipRole.SECURITY_ADMIN, dto.getRole());
         assertEquals(2L, dto.getUserId());
         assertEquals("developer", dto.getUsername());
-        verify(audit).log(ownerUser, "ORGANIZATION_MEMBER_ROLE_CHANGED", 
+        verify(audit).log(ownerUser, "ORGANIZATION_MEMBER_ROLE_CHANGED",
                 "organization=10, member=2, from=DEVELOPER, to=SECURITY_ADMIN");
     }
 

@@ -218,7 +218,7 @@ describe('ScansPage', () => {
     await clickWithoutScanDelay(screen.getByRole('button', { name: 'Add to inventory' }))
     await waitFor(() => expect(messages.error).toHaveBeenCalledWith('Invalid dependency version'))
     expect(messages.error).toHaveBeenCalledWith('Could not refresh scan history.')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Refresh' }).at(-1)!)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh scan history' }))
     await waitFor(() => expect(mockedGet).toHaveBeenCalledWith('/api/v1/vulnerabilities/scan-history', {
       params: { organizationId: 2 },
     }))
