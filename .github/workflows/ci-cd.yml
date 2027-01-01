@@ -56,12 +56,6 @@ jobs:
     - name: Generate Test Coverage Report
       run: mvn --batch-mode --no-transfer-progress jacoco:report
 
-    - name: Upload Coverage to Codecov
-      uses: codecov/codecov-action@v5
-      if: ${{ secrets.CODECOV_TOKEN != '' }}
-      with:
-        files: ./target/site/jacoco/jacoco.xml
-
     - name: Build Docker Image
       run: docker build -f Docker/Dockerfile -t securesphere:ci .
 
