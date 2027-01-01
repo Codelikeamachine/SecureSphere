@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Card, Empty, Select, Skeleton, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import apiClient from '../services/apiClient';
+import { useSession } from '../hooks/useSession';
 
 const { Paragraph, Text, Title } = Typography;
 interface Organization { id: number; name: string; role: string }
@@ -16,6 +17,7 @@ const rolesThatManage = ['OWNER', 'ADMIN', 'SECURITY_ADMIN', 'SECURITY'];
 const statusOptions = ['OPEN', 'TRIAGED', 'ASSIGNED', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'RESOLVED', 'CLOSED', 'REOPENED', 'RISK_ACCEPTED'];
 
 export const Vulnerabilities: React.FC = () => {
+  const { username } = useSession();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [organizationId, setOrganizationId] = useState<number>();
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -65,7 +67,7 @@ export const Vulnerabilities: React.FC = () => {
     { title: 'Advisory', dataIndex: 'cveId', key: 'cveId', render: (id: string, row) => <div><Text strong>{id}</Text><div className="max-w-sm truncate text-xs text-slate-500">{row.description}</div></div> },
     { title: 'Product', dataIndex: 'productName', key: 'productName' },
     { title: 'Affected component', key: 'component', render: (_, row) => <div><Text>{row.packageName}</Text><div className="text-xs text-slate-500">{row.ecosystem} · {row.installedVersion}{row.fixedVersion ? ` → ${row.fixedVersion}` : ''}</div></div> },
-    { title: 'Status', dataIndex: 'status', key: 'status', render: (status: string, row) => <Select size="small" value={status} options={statusOptions.map(value => ({ value, label: value.replace(/_/g, ' ') }))} onChange={value => void updateStatus(row, value)} disabled={!canManage && row.assignedUsername === undefined} className="min-w-40" /> },
+    { title: 'Status', dataIndex: 'status', key: 'status', render: (status: string, row) => <Select size="small" value={status} options={statusOptions.map(value => ({ value, label: value.replace(/_/g, ' ') }))} onChange={value => void updateStatus(row, value)} disabled={!canManage && row.assignedUsername !== username} className="min-w-40" /> },
     { title: 'Assignee', key: 'assignee', render: (_, row) => canManage
       ? <Select size="small" allowClear value={row.assignedUserId} placeholder="Assign" className="min-w-32" options={members.filter(m => ['DEVELOPER','SECURITY','SECURITY_ADMIN'].includes(m.role)).map(m => ({ value: m.userId, label: m.username }))} onChange={value => value && void assign(row, value)} />
       : row.assignedUsername ?? 'Unassigned' },

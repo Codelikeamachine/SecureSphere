@@ -64,12 +64,12 @@ export const sessionService = {
    * Get remaining session time in seconds
    */
   getSessionTimeRemaining(): number | null {
-    const { token } = getSession();
-    if (!token) {
-      return null;
-    }
-
     try {
+      const { token } = getSession();
+      if (!token) {
+        return null;
+      }
+
       // JWT decode (basic - for reference only, we use session tokens not JWT)
       // This would need to be stored server-side
       return null;
