@@ -3,12 +3,14 @@ package com.securesphere.controller;
 import com.securesphere.dto.OrganizationDTO;
 import com.securesphere.dto.OrganizationMemberDTO;
 import com.securesphere.dto.MembershipRoleRequest;
+import com.securesphere.dto.MembershipAddRequest;
 import com.securesphere.exception.AuthenticationException;
 import com.securesphere.exception.ResourceNotFoundException;
 import com.securesphere.model.MembershipRole;
 import com.securesphere.model.OrganizationMembership;
 import com.securesphere.repository.AppUserRepository;
 import com.securesphere.repository.OrganizationMembershipRepository;
+import com.securesphere.repository.OrganizationRepository;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import jakarta.validation.Valid;
 import com.securesphere.service.AuditService;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,15 +32,18 @@ public class OrganizationController {
 
     private final AppUserRepository userRepository;
     private final OrganizationMembershipRepository membershipRepository;
+    private final OrganizationRepository organizationRepository;
     private final AuditService auditService;
 
     public OrganizationController(
             AppUserRepository userRepository,
             OrganizationMembershipRepository membershipRepository,
+            OrganizationRepository organizationRepository,
             AuditService auditService
     ) {
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
+        this.organizationRepository = organizationRepository;
         this.auditService = auditService;
     }
 
@@ -47,6 +53,8 @@ public class OrganizationController {
                                                    @PathVariable Long organizationId,
                                                    @PathVariable Long memberId,
                                                    @Valid @RequestBody MembershipRoleRequest request) {
+        organizationRepository.lockById(organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
         OrganizationMembership actor = requireMembership(userDetails, organizationId);
         if (actor.getRole() != MembershipRole.OWNER && actor.getRole() != MembershipRole.ADMIN)
             throw new org.springframework.security.access.AccessDeniedException("Only organization owners or admins can change member roles");
@@ -65,6 +73,33 @@ public class OrganizationController {
         auditService.log(actor.getUser(), "ORGANIZATION_MEMBER_ROLE_CHANGED",
                 "organization=" + organizationId + ", member=" + memberId + ", from=" + previous + ", to=" + request.role());
         return toMemberDto(membershipRepository.save(target));
+    }
+
+    @PostMapping("/{organizationId}/members")
+    @Transactional
+    public OrganizationMemberDTO addMember(@AuthenticationPrincipal UserDetails userDetails,
+                                           @PathVariable Long organizationId,
+                                           @Valid @RequestBody MembershipAddRequest request) {
+        OrganizationMembership actor = requireMembership(userDetails, organizationId);
+        if (actor.getRole() != MembershipRole.OWNER && actor.getRole() != MembershipRole.ADMIN)
+            throw new org.springframework.security.access.AccessDeniedException("Only organization owners or admins can add members");
+        if (actor.getRole() != MembershipRole.OWNER
+                && request.role() != MembershipRole.DEVELOPER
+                && request.role() != MembershipRole.SECURITY
+                && request.role() != MembershipRole.VIEWER)
+            throw new org.springframework.security.access.AccessDeniedException("Admins can add developers, security members, or viewers");
+        var user = userRepository.findByEmailIgnoreCase(request.email().trim())
+                .orElseThrow(() -> new ResourceNotFoundException("No registered account exists for this email"));
+        if (membershipRepository.existsByUserIdAndOrganizationId(user.getId(), organizationId))
+            throw new com.securesphere.exception.ConflictException("This user is already a member of the organization");
+        OrganizationMembership membership = membershipRepository.save(OrganizationMembership.builder()
+                .organization(actor.getOrganization())
+                .user(user)
+                .role(request.role())
+                .build());
+        auditService.log(actor.getUser(), "ORGANIZATION_MEMBER_ADDED",
+                "organization=" + organizationId + ", member=" + user.getId() + ", role=" + request.role());
+        return toMemberDto(membership);
     }
 
     @GetMapping

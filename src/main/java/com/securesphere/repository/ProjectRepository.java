@@ -16,6 +16,8 @@ import java.util.List;
 
 @Repository
 public interface ProjectRepository extends JpaRepository<Project, Long> {
+    @Query("select p.id from Project p")
+    List<Long> findAllProjectIds();
     Page<Project> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
     List<Project> findByIdInOrderByCreatedAtDesc(Collection<Long> ids);

@@ -2,6 +2,8 @@ package com.securesphere.controller;
 
 import com.securesphere.dto.ProjectDTO;
 import com.securesphere.dto.ProjectRequest;
+import com.securesphere.dto.ProjectMemberRequest;
+import com.securesphere.dto.MessageResponse;
 import com.securesphere.model.AppUser;
 import com.securesphere.repository.AppUserRepository;
 import com.securesphere.service.ProjectService;
@@ -45,5 +47,36 @@ public class ProjectController {
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return projectService.createProject(user, request);
+    }
+
+    @GetMapping("/{projectId}/members")
+    public List<Long> members(@AuthenticationPrincipal UserDetails userDetails, @PathVariable Long projectId) {
+        if (userDetails == null) throw new AuthenticationException("User not authenticated");
+        AppUser user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return projectService.assignedMemberIds(user, projectId);
+    }
+
+    @PostMapping("/{projectId}/members")
+    public MessageResponse assignMember(@AuthenticationPrincipal UserDetails userDetails,
+                                        @PathVariable Long projectId,
+                                        @Valid @RequestBody ProjectMemberRequest request) {
+        if (userDetails == null) throw new AuthenticationException("User not authenticated");
+        AppUser user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        AppUser target = userRepository.findById(request.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("Organization member not found"));
+        projectService.assignUserToProject(user, target, projectId);
+        return new MessageResponse("Member assigned to product");
+    }
+
+    @DeleteMapping("/{projectId}/members/{memberId}")
+    public MessageResponse unassignMember(@AuthenticationPrincipal UserDetails userDetails,
+                                          @PathVariable Long projectId, @PathVariable Long memberId) {
+        if (userDetails == null) throw new AuthenticationException("User not authenticated");
+        AppUser user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        projectService.unassignUserFromProject(user, memberId, projectId);
+        return new MessageResponse("Member removed from product");
     }
 }

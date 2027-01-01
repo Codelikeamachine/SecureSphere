@@ -2,6 +2,7 @@ package com.securesphere.service;
 
 import com.securesphere.dto.ProjectDTO;
 import com.securesphere.dto.ProjectRequest;
+import com.securesphere.dto.DependencyInputDTO;
 import com.securesphere.exception.AuthenticationException;
 import com.securesphere.exception.ConflictException;
 import com.securesphere.exception.ResourceNotFoundException;
@@ -16,6 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class ProjectService {
@@ -23,15 +27,18 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final AppUserRepository appUserRepository;
     private final OrganizationMembershipRepository membershipRepository;
+    private final AuditService auditService;
 
     public ProjectService(
             ProjectRepository projectRepository,
             AppUserRepository appUserRepository,
-            OrganizationMembershipRepository membershipRepository
+            OrganizationMembershipRepository membershipRepository,
+            AuditService auditService
     ) {
         this.projectRepository = projectRepository;
         this.appUserRepository = appUserRepository;
         this.membershipRepository = membershipRepository;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -92,6 +99,36 @@ public class ProjectService {
         throw new ResourceNotFoundException("Project not found");
     }
 
+    @Transactional(readOnly = true)
+    public List<DependencyInputDTO> mergeManualInventory(AppUser user, Long projectId,
+                                                          List<DependencyInputDTO> additions) {
+        Project project = getProjectOrThrow(user, projectId);
+        Map<String, DependencyInputDTO> inventory = new LinkedHashMap<>();
+        project.getDependencies().stream()
+                .map(dependency -> DependencyInputDTO.builder()
+                        .groupId(dependency.getGroupId())
+                        .artifactId(dependency.getArtifactId())
+                        .version(dependency.getVersion())
+                        .build())
+                .forEach(item -> inventory.put(inventoryKey(item), item));
+        additions.stream().filter(java.util.Objects::nonNull)
+                .forEach(item -> inventory.put(inventoryKey(item), item));
+        return List.copyOf(inventory.values());
+    }
+
+    private String inventoryKey(DependencyInputDTO item) {
+        String ecosystem = item.getGroupId() == null ? "" : item.getGroupId().trim();
+        String packageName = item.getArtifactId() == null ? "" : item.getArtifactId().trim();
+        if (ecosystem.equalsIgnoreCase("maven")) {
+            ecosystem = "maven";
+        } else if (!ecosystem.equalsIgnoreCase("npm") && !ecosystem.equalsIgnoreCase("pypi")) {
+            packageName = ecosystem + ":" + packageName;
+            ecosystem = "maven";
+        }
+        return ecosystem.toLowerCase(Locale.ROOT) + ":" + packageName.toLowerCase(Locale.ROOT)
+                + "@" + (item.getVersion() == null ? "" : item.getVersion().trim());
+    }
+
     @Transactional
     public void assignUserToProject(AppUser actor, AppUser targetUser, Long projectId) {
         AppUser managedActor = requireManagedUser(actor);
@@ -111,7 +148,41 @@ public class ProjectService {
         if (!managedTargetUser.getProjects().contains(project)) {
             managedTargetUser.getProjects().add(project);
             appUserRepository.save(managedTargetUser);
+            auditService.log(managedActor, "PRODUCT_MEMBER_ASSIGNED",
+                    "product=" + projectId + ", member=" + managedTargetUser.getId());
         }
+    }
+
+    @Transactional
+    public void unassignUserFromProject(AppUser actor, Long targetUserId, Long projectId) {
+        AppUser managedActor = requireManagedUser(actor);
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        OrganizationMembership actorMembership = membershipRepository
+                .findByUserIdAndOrganizationId(managedActor.getId(), project.getOrganization().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        if (!canManageProducts(actorMembership.getRole()))
+            throw new org.springframework.security.access.AccessDeniedException("Product assignment management is not permitted");
+        AppUser target = requireManagedUser(appUserRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization member not found")));
+        membershipRepository.findByUserIdAndOrganizationId(target.getId(), project.getOrganization().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Organization member not found"));
+        if (target.getProjects().remove(project)) {
+            appUserRepository.save(target);
+            auditService.log(managedActor, "PRODUCT_MEMBER_UNASSIGNED",
+                    "product=" + projectId + ", member=" + target.getId());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> assignedMemberIds(AppUser actor, Long projectId) {
+        Project project = getProjectOrThrow(actor, projectId);
+        OrganizationMembership membership = membershipRepository
+                .findByUserIdAndOrganizationId(actor.getId(), project.getOrganization().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        if (!canManageProducts(membership.getRole()))
+            throw new org.springframework.security.access.AccessDeniedException("Product assignment details are not permitted");
+        return project.getUsers().stream().map(AppUser::getId).toList();
     }
 
     private AppUser requireManagedUser(AppUser user) {
