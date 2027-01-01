@@ -53,9 +53,6 @@ jobs:
     - name: Test and package backend
       run: mvn --batch-mode --no-transfer-progress clean verify
 
-    - name: Generate Test Coverage Report
-      run: mvn --batch-mode --no-transfer-progress jacoco:report
-
     - name: Build Docker Image
       run: docker build -f Docker/Dockerfile -t securesphere:ci .
 
@@ -83,7 +80,7 @@ jobs:
     - uses: actions/checkout@v7
     
     - name: Run Trivy vulnerability scanner
-      uses: aquasecurity/trivy-action@0.36.0
+      uses: aquasecurity/trivy-action@v0.36.0
       with:
         scan-type: 'fs'
         scan-ref: '.'
