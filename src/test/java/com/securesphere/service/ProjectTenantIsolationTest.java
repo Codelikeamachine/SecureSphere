@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -133,6 +134,10 @@ class ProjectTenantIsolationTest {
         var recovered = trackingService.claimNextScan().orElseThrow();
         assertEquals(queued.getId(), recovered.scanId());
         assertEquals("left-pad", recovered.dependencies().get(0).getArtifactId());
+        trackingService.completeScan(recovered.scanId(), List.of());
+        var completed = scanHistoryRepository.findById(queued.getId()).orElseThrow();
+        assertEquals("COMPLETED", completed.getStatus());
+        assertNull(completed.getRequestJson());
     }
 
     private Organization saveOrganization(String name) {
