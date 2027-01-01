@@ -70,7 +70,7 @@ Frontend:
 
 - React 18
 - TypeScript
-- Vite 5
+- Vite 8
 - Axios
 - React Router
 - Ant Design + Tailwind CSS
@@ -109,7 +109,7 @@ Backend URL: `http://localhost:8080`
 
 Prerequisites:
 
-- Node.js 18+
+- Node.js 22.12+ and npm 10.9+
 - npm
 
 ```powershell
