@@ -45,10 +45,14 @@ flowchart LR
     U[User Browser] --> FE[Frontend\nReact + Vite]
     FE --> API[Backend API\nSpring Boot]
     API --> SEC[Security Layer\nJWT + Spring Security]
-    API --> SVC[Service Layer\nScan + Tracking + NVD]
+    SEC --> SVC[Application Services\nScan + Tracking + Findings]
+    SVC --> QUEUE[(Database-backed scan queue)]
+    QUEUE --> WORKER[Bounded workers\nwith expiring leases]
+    WORKER --> SVC
     SVC --> DB[(H2 / PostgreSQL)]
-    SVC --> NVD[NVD API]
-    API --> ACT[/actuator/prometheus]
+    SVC --> OSV[OSV API]
+    SVC --> NVD[NVD CVE API]
+    API --> ACT["/actuator/prometheus"]
     PROM[Prometheus] --> ACT
 ```
 
@@ -79,14 +83,13 @@ Frontend:
 
 ```text
 SecureSphere/
-src/main/java/com/securesphere/    # backend controllers, services, security, repositories, models
-  src/main/resources/                # application properties, log config, Liquibase changelog
-  src/test/                          # backend tests
-  frontend/                          # React + Vite application
-  Docker/                            # Dockerfile, compose file, helper scripts
-  docs/                              # architecture and project docs
-  docs/securesphere-mvp-architecture.md # MVP architecture, data model, APIs, roadmap
-  prometheus.yml                     # Prometheus scraping configuration
+src/main/java/com/securesphere/       # backend controllers, services, security, repositories, models
+src/main/resources/                   # application properties, log config, Liquibase changelog
+src/test/                             # backend tests
+frontend/                             # React + Vite application and frontend tests
+Docker/                               # Dockerfile, compose file, helper scripts
+docs/                                 # architecture and project docs
+prometheus.yml                        # Prometheus scraping configuration
 ```
 
 ## Quick Start
@@ -114,7 +117,7 @@ Prerequisites:
 
 ```powershell
 Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere\frontend"
-npm install
+npm ci
 npm run dev
 ```
 
@@ -180,7 +183,7 @@ Swagger UI (when running backend locally):
 ## Database And Migrations
 
 - Liquibase changelog: `src/main/resources/db/changelog/db.changelog-master.xml`
-- Core entities include users, roles, projects, dependencies, vulnerabilities, refresh tokens, notifications, and audit logs.
+- Core entities include users, roles, organizations, memberships, products (persisted as projects), dependencies, scan history, vulnerability findings, refresh tokens, notifications, and audit logs.
 - The default file database is now `data/securesphere.mv.db`. When upgrading an existing H2 install, stop the app and rename `data/vulnerability_tracker.mv.db` to `data/securesphere.mv.db`.
 - Existing Docker PostgreSQL volumes keep their original database. Stop the app, then copy it once to the new name with `docker compose exec postgres psql -U securesphere -d postgres -c "CREATE DATABASE securesphere WITH TEMPLATE vulnerability_tracker OWNER securesphere;"`. This leaves the original database intact. If you changed `POSTGRES_USER` or `POSTGRES_DB` in `.env`, use those values in the command.
 
@@ -195,22 +198,29 @@ Backend test command:
 
 ```powershell
 Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere"
-.\mvnw.cmd test
+.\mvnw.cmd clean verify
 ```
 
-Frontend checks:
+`verify` runs the backend tests and generates the JaCoCo HTML coverage report at `target/site/jacoco/index.html`.
+
+Frontend tests and checks:
 
 ```powershell
 Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere\frontend"
+npm ci
+npm run test:coverage
 npm run type-check
+npm run lint
 npm run build
 ```
+
+The frontend HTML coverage report is generated at `frontend/coverage/index.html`. CI archives both backend and frontend coverage reports. Coverage is reported but percentage thresholds are not currently enforced.
 
 ## Roadmap
 
 - GitHub App/OAuth repository connections and safe archive retrieval.
 - Invitations, teams, comments, remediation evidence, and finding history.
-- Resilient distributed scan queues, retries, worker isolation, and scan cancellation.
+- Scan cancellation, configurable retry/backoff policies, and operational queue management.
 - Rich reports and exports, notification preferences, and audit log administration.
 - Add Gradle, Go, .NET, richer Python lockfile parsing, SAST, and secret scanning.
 - Add deployment manifests for staging/production environments.
