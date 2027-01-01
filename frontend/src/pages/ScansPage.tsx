@@ -194,7 +194,7 @@ export const ScansPage: React.FC = () => {
       message.info('Scan queued. Checking progress…');
       await waitForScan(response.data.scanId);
     } catch (error: any) {
-      message.error(error.response?.data?.message ?? 'Manifest analysis failed.');
+      message.error(error.response?.data?.message ?? error.message ?? 'Manifest analysis failed.');
     } finally {
       setScanning(false);
     }
@@ -219,7 +219,7 @@ export const ScansPage: React.FC = () => {
       await waitForScan(response.data.scanId);
       form.resetFields();
     } catch (error: any) {
-      message.error(error.response?.data?.message ?? 'Could not add this dependency.');
+      message.error(error.response?.data?.message ?? error.message ?? 'Could not add this dependency.');
     } finally {
       setScanning(false);
     }
@@ -285,6 +285,7 @@ export const ScansPage: React.FC = () => {
                 <Text className="mb-2 block text-sm font-medium text-slate-700">Organization</Text>
                 <Select
                   className="w-full"
+                  aria-label="Organization"
                   value={organizationId}
                   onChange={setOrganizationId}
                   options={organizations.map((organization) => ({
@@ -453,6 +454,7 @@ export const ScansPage: React.FC = () => {
             </div>
             <Button
               icon={<ReloadOutlined />}
+              aria-label="Refresh scan history"
               onClick={() => organizationId !== undefined && void loadHistory(organizationId)}
             >
               Refresh

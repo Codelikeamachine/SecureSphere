@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ master, 'feature/**', 'fix/**' ]
+    branches: [ master, 'feature/**', 'fix/**', 'TestCases_minor-_fixes' ]
   pull_request:
     branches: [ master ]
 
