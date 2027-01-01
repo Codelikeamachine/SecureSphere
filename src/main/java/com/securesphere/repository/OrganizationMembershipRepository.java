@@ -17,6 +17,9 @@ public interface OrganizationMembershipRepository extends JpaRepository<Organiza
 
     Optional<OrganizationMembership> findFirstByUserIdOrderByCreatedAtAsc(Long userId);
 
+    @EntityGraph(attributePaths = "user")
+    Optional<OrganizationMembership> findFirstByOrganizationIdOrderByCreatedAtAsc(Long organizationId);
+
     Optional<OrganizationMembership> findByUserIdAndOrganizationId(Long userId, Long organizationId);
 
     boolean existsByUserIdAndOrganizationId(Long userId, Long organizationId);

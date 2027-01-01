@@ -2,6 +2,7 @@ package com.securesphere.config;
 
 import com.securesphere.security.AuthEntryPointJwt;
 import com.securesphere.security.AuthTokenFilter;
+import com.securesphere.security.AuthRateLimitFilter;
 import com.securesphere.security.UserDetailsServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -20,6 +21,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.client.RestClient;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 
@@ -39,9 +41,27 @@ public class SecurityConfig {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Value("${app.auth.rate-limit.max-requests:20}")
+    private int authRateLimitMaxRequests;
+
+    @Value("${app.auth.rate-limit.window-seconds:60}")
+    private long authRateLimitWindowSeconds;
+
     @Bean
     public AuthTokenFilter authenticationJwtTokenFilter() {
         return new AuthTokenFilter();
+    }
+
+    @Bean
+    public AuthRateLimitFilter authRateLimitFilter() {
+        return new AuthRateLimitFilter(authRateLimitMaxRequests, authRateLimitWindowSeconds);
+    }
+
+    @Bean
+    public FilterRegistrationBean<AuthRateLimitFilter> disableContainerRateLimitRegistration(AuthRateLimitFilter filter) {
+        FilterRegistrationBean<AuthRateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean
@@ -67,6 +87,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/v1/auth/set-password", "/api/v1/auth/first-login-password", "/api/v1/auth/validate").authenticated()
+                                .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
                                 .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh", "/api/v1/auth/signout").permitAll()
                                 .requestMatchers("/api/auth/**").permitAll()
                                 .requestMatchers("/api/test/**").permitAll()
@@ -76,6 +97,7 @@ public class SecurityConfig {
 
         http.authenticationProvider(authenticationProvider());
         http.addFilterBefore(authenticationJwtTokenFilter(), UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(authRateLimitFilter(), AuthTokenFilter.class);
         return http.build();
         }
 

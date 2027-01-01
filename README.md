@@ -36,7 +36,7 @@ SecureSphere is a full-stack platform with:
 - Persistence with JPA + Liquibase migrations.
 - Metrics exposure through Spring Actuator and Prometheus.
 
-The working MVP includes organization onboarding, organization-scoped products, member role management, tenant-checked APIs, asynchronous manifest scans, npm/Maven/pinned-Python dependency discovery, OSV advisory matching, persistent scan history and findings, assignment/status workflows, daily rescans of recorded inventory, and NVD CVE search. Repository OAuth, email invitations, comments/evidence, export reports, and SAST/secret/container scanners remain future increments. Advisory coverage depends on OSV data; a scan is not a guarantee that a product is secure.
+The working MVP includes organization onboarding, organization-scoped products, member enrollment for registered accounts, product assignments, tenant-checked APIs, asynchronous manifest scans, npm/Maven/pinned-Python dependency discovery, OSV advisory matching, persistent scan history and findings, assignment/status workflows, daily queued rescans of recorded inventory, and NVD CVE search. Repository OAuth, email invitations, comments/evidence, export reports, and SAST/secret/container scanners remain future increments. Advisory coverage depends on OSV data; a scan is not a guarantee that a product is secure.
 
 ## Architecture Diagram
 
@@ -95,11 +95,11 @@ src/main/java/com/securesphere/    # backend controllers, services, security, re
 
 Prerequisites:
 
-- JDK 17+
+- JDK 25 (the Maven compiler targets Java 25)
 - Maven or Maven Wrapper
 
 ```powershell
-Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker"
+Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere"
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -113,7 +113,7 @@ Prerequisites:
 - npm
 
 ```powershell
-Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker\frontend"
+Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere\frontend"
 npm install
 npm run dev
 ```
@@ -125,7 +125,7 @@ Frontend URL: `http://localhost:3000`
 The repository includes `Docker/docker-compose.yml` for PostgreSQL, backend app, and Prometheus.
 
 ```powershell
-Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker\Docker"
+Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere\Docker"
 docker compose up --build
 ```
 
@@ -137,7 +137,7 @@ Primary backend config: `src/main/resources/application.properties`
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `DB_URL` | JDBC datasource URL | H2 in-memory URL |
+| `DB_URL` | JDBC datasource URL | H2 file database at `./data/securesphere` |
 | `DB_DRIVER` | JDBC driver class | `org.h2.Driver` |
 | `DB_USERNAME` | DB username | `sa` |
 | `DB_PASSWORD` | DB password | empty |
@@ -187,14 +187,14 @@ Swagger UI (when running backend locally):
 Backend test command:
 
 ```powershell
-Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker"
+Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere"
 .\mvnw.cmd test
 ```
 
 Frontend checks:
 
 ```powershell
-Set-Location "C:\Users\armaa\OneDrive\Documents\vulnerability-tracker\frontend"
+Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere\frontend"
 npm run type-check
 npm run build
 ```

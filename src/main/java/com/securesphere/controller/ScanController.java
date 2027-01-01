@@ -76,7 +76,9 @@ public class ScanController {
         }
         AppUser user = userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         projectService.getProjectOrThrow(user, request.getProjectId());
-        return queueResponse(user, request.getProjectId(), request.getDependencies());
+        List<DependencyInputDTO> inventory = projectService.mergeManualInventory(
+                user, request.getProjectId(), request.getDependencies());
+        return queueResponse(user, request.getProjectId(), inventory);
     }
 
     @GetMapping("/{scanId}")

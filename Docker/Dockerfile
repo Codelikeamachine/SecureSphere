@@ -1,6 +1,13 @@
-# Multi-stage build: Build backend with integrated frontend
+# Build the frontend separately and package it into Spring Boot's static resources.
+FROM node:22-alpine AS frontend-builder
 
-# Stage 1: Build the application and frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# Build the Spring Boot application.
 FROM eclipse-temurin:25-jdk-alpine AS builder
 
 RUN apk add --no-cache maven curl bash
@@ -13,10 +20,9 @@ COPY mvnw .
 COPY mvnw.cmd .
 COPY .mvn .mvn
 COPY src ./src
-COPY frontend ./frontend
+COPY --from=frontend-builder /frontend/dist ./src/main/resources/static
 
-# Build with Maven (includes frontend build via frontend-maven-plugin)
-RUN mvn clean package -DskipTests
+RUN mvn -B clean package -DskipTests
 
 # Stage 2: Runtime image
 FROM eclipse-temurin:25-jdk-alpine

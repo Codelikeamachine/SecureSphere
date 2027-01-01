@@ -73,11 +73,18 @@ public class RefreshTokenService {
 
     @Transactional
     public Rotation rotate(String rawToken) {
-        RefreshToken current = findByToken(rawToken)
+        Optional<RefreshToken> locked = refreshTokenRepository
+                .findForRotationByTokenHashAndRevokedFalseAndExpiresAtAfter(hash(rawToken), Instant.now());
+        if (locked.isEmpty()) {
+            locked = refreshTokenRepository.findForRotationByTokenHash(rawToken)
+                    .filter(t -> !Boolean.TRUE.equals(t.getRevoked()) && t.getExpiresAt().isAfter(Instant.now()));
+            locked.ifPresent(legacy -> legacy.setTokenHash(hash(rawToken)));
+        }
+        RefreshToken current = locked
                 .orElseThrow(() -> new AuthenticationException("Refresh token is not recognized or has been revoked"));
         verifyExpiration(current);
         current.setRevoked(true);
-        refreshTokenRepository.save(current);
+        refreshTokenRepository.saveAndFlush(current);
         AppUser user = current.getUser();
         return new Rotation(user, createRefreshToken(user.getId()));
     }

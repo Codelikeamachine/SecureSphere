@@ -6,7 +6,7 @@ SecureSphere is a tenant-isolated product security workspace. The first delivery
 
 ## MVP boundaries
 
-The first increment establishes organization onboarding, tenant-scoped product management, and a redesigned product workspace. Repository OAuth, background scanning, vulnerability matching, remediation workflow, and reporting follow as separate increments. Until those services are implemented, the UI must not imply that scan results or security metrics are real.
+The MVP includes organization onboarding and memberships, tenant-scoped product management, asynchronous scans of uploaded or manually entered manifests, OSV-backed findings, assignment and status workflows, scan history, and scheduled rescans of stored inventory. Repository OAuth, email invitations, evidence/comments, exports, and SAST/secret/container scanning remain later increments.
 
 ## Logical architecture
 
@@ -15,13 +15,13 @@ React workspace
   -> REST API / Spring Security
      -> Identity and organization membership
      -> Product management (existing Project persistence, tenant-owned)
-     -> Scan orchestration (future asynchronous boundary)
-     -> Vulnerability findings (future lifecycle module)
-        -> PostgreSQL
-     -> Repository and advisory providers (future integrations)
+     -> Scan orchestration (async worker pool and scan history)
+     -> Dependency inventory and finding lifecycle
+     -> OSV advisory provider and NVD CVE search
+        -> H2 / PostgreSQL
 ```
 
-Long-running repository scans will be dispatched to isolated workers through a queue. HTTP endpoints create and return scan-job identifiers; they do not execute repository content or perform full scans synchronously.
+HTTP endpoints validate the product and create a scan-history job before dispatching work to the bounded async executor. The worker parses supported manifests, queries OSV in batches, persists a successful inventory snapshot and findings, and records completion or failure. Repository source code is not fetched or executed.
 
 ## Tenant and authorization model
 
@@ -70,28 +70,28 @@ Use database-generated identifiers in this compatibility migration. New independ
 
 ## API contract outline
 
-Implemented in the first increment:
+Implemented:
 
 - `POST /api/v1/auth/register`: create initial user and organization owner membership.
 - `GET /api/v1/organizations`: list the authenticated user's organization memberships.
+- `GET|POST /api/v1/organizations/{id}/members`: view and add registered organization members (role-gated).
 - `GET|POST /api/v1/products` (compatible aliases: `/api/v1/projects`): list or create products within the user's organization.
+- `GET|POST|DELETE /api/v1/products/{id}/members`: manage product assignments.
+- Scan routes under `/api/v1/scan`: queue manifest/manual scans and inspect their status/results.
+- `GET /api/v1/vulnerabilities`: list organization-scoped findings; assignment and status routes manage remediation.
 
-Planned next:
+Planned:
 
 - `POST /api/v1/products/{id}/repositories`: initiate provider authorization and link a repository.
-- `POST /api/v1/products/{id}/scans`: enqueue an authorized scan; return `202 Accepted` and a scan ID.
-- `GET /api/v1/scans/{id}`: return tenant-authorized scan status and results.
-- `GET /api/v1/vulnerabilities`: paginated, tenant-scoped findings with filters.
-- `POST /api/v1/vulnerabilities/{id}/assign` and `PATCH /api/v1/vulnerabilities/{id}/status`.
+- `POST /api/v1/products/{id}/repositories`: initiate provider authorization and link a repository.
+- Tenant-paginated/filterable finding collections, report exports, and richer remediation evidence.
 
 All collection endpoints should converge on a common page envelope, validation errors should retain the existing API error format, and OpenAPI remains the API reference.
 
 ## Incremental roadmap
 
-1. **Foundation:** organization onboarding, organization membership roles, tenant-scoped products, product workspace, tenant-isolation tests.
-2. **Repository and SCA:** GitHub App/OAuth integration, credential vault references, safe manifest ingestion, Maven and npm dependency inventory, OSV/NVD advisory normalization and matching.
-3. **Remediation:** finding identity/deduplication, assignment, comments, status transitions, verification, audit history, developer views.
-4. **Automation:** queued scans, isolated workers, daily UTC schedules, retries, concurrency limits, scan history, notifications.
-5. **Enterprise operations:** security dashboards from persisted findings, exports, audit access, policies, MFA, SAST/secret/container modules.
+1. **Foundation and SCA:** organization membership, tenant-scoped products, manifest inventory, OSV matching, and scan history are implemented.
+2. **Remediation and automation:** assignment, status transitions, audit events, bounded async scans, and daily UTC rescans are implemented; expand coverage and failure recovery tests.
+3. **Enterprise integrations:** GitHub App/OAuth, invitations, comments/evidence, exports, MFA/policies, and SAST/secret/container modules.
 
 Each phase adds persisted data, server-side authorization, tests, and UI states together. Demo data must be explicitly labelled; operational metrics are never fabricated.

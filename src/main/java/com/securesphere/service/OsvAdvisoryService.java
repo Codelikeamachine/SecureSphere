@@ -48,13 +48,21 @@ public class OsvAdvisoryService {
     @Transactional
     public List<ScanResultDTO> scanAndStore(Long projectId, Long scanId, List<DependencyInputDTO> inputs) {
         Project project = projects.findById(projectId).orElseThrow();
-        findings.findAllByProjectId(projectId).forEach(f -> f.setDetected(false));
+        findings.findAllByProjectId(projectId).forEach(f -> {
+            if (f.isDetected()) {
+                f.setDetected(false);
+                if (f.getStatus() != FindingStatus.RISK_ACCEPTED && f.getStatus() != FindingStatus.CLOSED) {
+                    f.setStatus(FindingStatus.RESOLVED);
+                }
+            }
+        });
         List<PackageRef> packages = inputs.stream().filter(Objects::nonNull)
                 .filter(i -> has(i.getGroupId()) && has(i.getArtifactId()) && has(i.getVersion()))
                 .map(i -> normalize(i)).collect(java.util.stream.Collectors.collectingAndThen(
                         java.util.stream.Collectors.toMap(PackageRef::key, p -> p, (a, b) -> a, LinkedHashMap::new),
                         m -> new ArrayList<>(m.values())));
         List<ScanResultDTO> results = new ArrayList<>();
+        Set<Dependency> scannedDependencies = new HashSet<>();
         for (int start = 0; start < packages.size(); start += MAX_BATCH) {
             List<PackageRef> batch = packages.subList(start, Math.min(start + MAX_BATCH, packages.size()));
             ArrayNode queries = mapper.createArrayNode();
@@ -71,6 +79,7 @@ public class OsvAdvisoryService {
                         .orElseGet(() -> dependencies.save(Dependency.builder().groupId(p.ecosystem())
                                 .artifactId(p.name()).version(p.version()).build()));
                 if (!project.getDependencies().contains(dependency)) project.getDependencies().add(dependency);
+                scannedDependencies.add(dependency);
                 List<ScanResultDTO.ScanVulnerabilityDTO> matches = new ArrayList<>();
                 JsonNode ids = osvResults.path(index).path("vulns");
                 for (JsonNode idNode : ids) {
@@ -109,6 +118,10 @@ public class OsvAdvisoryService {
                         .hasVulnerability(!matches.isEmpty()).vulnerabilities(matches).build());
             }
         }
+        // A successful manifest scan is a complete snapshot. Manual scans pass the merged
+        // inventory so adding one package does not remove earlier package associations.
+        project.getDependencies().clear();
+        project.getDependencies().addAll(scannedDependencies);
         projects.save(project);
         return results;
     }

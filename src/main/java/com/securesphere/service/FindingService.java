@@ -47,6 +47,8 @@ public class FindingService {
             throw new AccessDeniedException("Developers can move assigned findings to in progress or pending verification");
         if (status == FindingStatus.RESOLVED && finding.isDetected())
             throw new IllegalArgumentException("A detected finding must be rescanned or explicitly risk accepted before resolution");
+        if (status == FindingStatus.CLOSED && finding.isDetected())
+            throw new IllegalArgumentException("A detected finding cannot be closed; rescan or accept the risk first");
         FindingStatus previous = finding.getStatus();
         finding.setStatus(status);
         audit.log(actor, "FINDING_STATUS_CHANGED", "finding=" + findingId + ", from=" + previous + ", to=" + status);
