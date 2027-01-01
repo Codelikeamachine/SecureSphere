@@ -36,3 +36,13 @@ build/
 ### VS Code ###
 .vscode/
 !/pom.xml
+
+# Environment files can contain local or deployment credentials.
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies and generated bundles are recreated by npm/Vite.
+node_modules/
+frontend/dist/
+frontend/.vite/

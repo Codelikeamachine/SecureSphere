@@ -126,8 +126,12 @@ The repository includes `Docker/docker-compose.yml` for PostgreSQL, backend app,
 
 ```powershell
 Set-Location "C:\Users\armaa\OneDrive\Documents\SecureSphere\Docker"
+Copy-Item .env.example .env
+# Replace POSTGRES_PASSWORD and JWT_SECRET in .env with unique random values before starting.
 docker compose up --build
 ```
+
+`Docker/.env` is ignored by Git. Never commit it; use your deployment secret manager outside local development.
 
 ## Configuration
 
@@ -178,7 +182,7 @@ Swagger UI (when running backend locally):
 - Liquibase changelog: `src/main/resources/db/changelog/db.changelog-master.xml`
 - Core entities include users, roles, projects, dependencies, vulnerabilities, refresh tokens, notifications, and audit logs.
 - The default file database is now `data/securesphere.mv.db`. When upgrading an existing H2 install, stop the app and rename `data/vulnerability_tracker.mv.db` to `data/securesphere.mv.db`.
-- Existing Docker PostgreSQL volumes keep their original database. Stop the app, then copy it once to the new name with `docker compose exec postgres psql -U postgres -d postgres -c "CREATE DATABASE securesphere WITH TEMPLATE vulnerability_tracker OWNER postgres;"`. This leaves the original database intact.
+- Existing Docker PostgreSQL volumes keep their original database. Stop the app, then copy it once to the new name with `docker compose exec postgres psql -U securesphere -d postgres -c "CREATE DATABASE securesphere WITH TEMPLATE vulnerability_tracker OWNER securesphere;"`. This leaves the original database intact. If you changed `POSTGRES_USER` or `POSTGRES_DB` in `.env`, use those values in the command.
 
 ## Observability
 

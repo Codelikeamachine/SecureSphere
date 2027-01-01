@@ -6,8 +6,8 @@ services:
     image: postgres:16-alpine
     container_name: securesphere-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in Docker/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Docker/.env}
       POSTGRES_DB: ${POSTGRES_DB:-securesphere}
     ports:
       - "127.0.0.1:5432:5432"
@@ -16,7 +16,7 @@ services:
     networks:
       - securesphere-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,8 +29,8 @@ services:
     container_name: securesphere-app
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-securesphere}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER in Docker/.env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Docker/.env}
       DB_DRIVER: org.postgresql.Driver
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the environment or a local .env file}
       JAVA_OPTS: -Xmx512m -Xms256m
