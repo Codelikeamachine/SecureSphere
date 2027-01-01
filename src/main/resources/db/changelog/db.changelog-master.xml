@@ -398,4 +398,16 @@
             <column name="finished_at" valueDate="CURRENT_TIMESTAMP"/>
         </update>
     </changeSet>
+    <changeSet id="20" author="securesphere">
+        <addColumn tableName="scan_history">
+            <column name="request_json" type="CLOB"/>
+            <column name="started_at" type="TIMESTAMP"/>
+            <column name="heartbeat_at" type="TIMESTAMP"/>
+        </addColumn>
+        <sql>UPDATE scan_history SET heartbeat_at = scanned_at WHERE status = 'RUNNING' AND heartbeat_at IS NULL</sql>
+        <createIndex tableName="scan_history" indexName="idx_scan_queue_status_time">
+            <column name="status"/>
+            <column name="scanned_at"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

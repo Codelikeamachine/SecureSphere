@@ -21,7 +21,7 @@ React workspace
         -> H2 / PostgreSQL
 ```
 
-HTTP endpoints validate the product and create a scan-history job before dispatching work to the bounded async executor. The worker parses supported manifests, queries OSV in batches, persists a successful inventory snapshot and findings, and records completion or failure. Repository source code is not fetched or executed.
+HTTP endpoints validate the product and persist both a scan-history job and its validated dependency input before returning. A database-backed dispatcher claims queued jobs under a row lock and hands them to a bounded worker pool. Workers heartbeat during long OSV calls; expired leases return to the queue after worker loss. Successful scans persist the inventory snapshot and findings, and record completion or failure. Repository source code is not fetched or executed.
 
 ## Tenant and authorization model
 

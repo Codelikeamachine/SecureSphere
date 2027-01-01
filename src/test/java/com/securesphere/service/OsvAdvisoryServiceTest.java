@@ -39,6 +39,7 @@ class OsvAdvisoryServiceTest {
 
         OsvAdvisoryService service = new OsvAdvisoryService(mock(RestClient.class), new ObjectMapper(),
                 mock(DependencyRepository.class), mock(VulnerabilityRepository.class), projects, findings,
+                mock(VulnerabilityTrackingService.class),
                 "https://osv.invalid/v1");
         service.scanAndStore(12L, 44L, List.of());
 

@@ -8,7 +8,6 @@ import com.securesphere.repository.AppUserRepository;
 import com.securesphere.service.ProjectService;
 import com.securesphere.service.VulnerabilityTrackingService;
 import com.securesphere.service.ManifestParserService;
-import com.securesphere.service.ScanExecutionService;
 import com.securesphere.model.ScanHistory;
 import com.securesphere.repository.ScanHistoryRepository;
 import com.securesphere.exception.AuthenticationException;
@@ -32,7 +31,6 @@ public class ScanController {
     private final AppUserRepository userRepository;
     private final ProjectService projectService;
     private final ManifestParserService manifestParserService;
-    private final ScanExecutionService scanExecutionService;
     private final ScanHistoryRepository scanHistoryRepository;
 
     public ScanController(
@@ -40,14 +38,12 @@ public class ScanController {
             AppUserRepository userRepository,
             ProjectService projectService,
             ManifestParserService manifestParserService,
-            ScanExecutionService scanExecutionService,
             ScanHistoryRepository scanHistoryRepository
     ) {
         this.trackingService = trackingService;
         this.userRepository = userRepository;
         this.projectService = projectService;
         this.manifestParserService = manifestParserService;
-        this.scanExecutionService = scanExecutionService;
         this.scanHistoryRepository = scanHistoryRepository;
     }
 
@@ -95,14 +91,7 @@ public class ScanController {
     private ResponseEntity<ScanResultsResponse> queueResponse(AppUser user, Long projectId, List<DependencyInputDTO> dependencies) {
         if (dependencies == null || dependencies.isEmpty()) throw new IllegalArgumentException("The manifest contains no supported, versioned dependencies");
         if (dependencies.size() > 5000) throw new IllegalArgumentException("A scan may contain at most 5000 dependencies");
-        ScanHistory scan = trackingService.queueScan(user, projectId);
-        try {
-            scanExecutionService.execute(scan.getId(), projectId, List.copyOf(dependencies));
-        } catch (org.springframework.core.task.TaskRejectedException e) {
-            trackingService.failScan(scan.getId(), "Scan queue is full. Please retry shortly.");
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Scan queue is full. Please retry shortly.");
-        }
+        ScanHistory scan = trackingService.queueScan(user, projectId, List.copyOf(dependencies));
         return ResponseEntity.accepted().body(ScanResultsResponse.builder().scanId(scan.getId())
                 .status(scan.getStatus()).totalDependencies(0).vulnerableDependencies(0).results(List.of()).build());
     }

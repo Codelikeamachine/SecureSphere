@@ -35,14 +35,16 @@ public class OsvAdvisoryService {
     private final VulnerabilityRepository vulnerabilities;
     private final ProjectRepository projects;
     private final VulnerabilityFindingRepository findings;
+    private final VulnerabilityTrackingService tracking;
     private final String baseUrl;
 
     public OsvAdvisoryService(RestClient http, ObjectMapper mapper, DependencyRepository dependencies,
                               VulnerabilityRepository vulnerabilities, ProjectRepository projects,
-                              VulnerabilityFindingRepository findings,
+                              VulnerabilityFindingRepository findings, VulnerabilityTrackingService tracking,
                               @Value("${app.osv.base-url:https://api.osv.dev/v1}") String baseUrl) {
         this.http = http; this.mapper = mapper; this.dependencies = dependencies;
-        this.vulnerabilities = vulnerabilities; this.projects = projects; this.findings = findings; this.baseUrl = baseUrl;
+        this.vulnerabilities = vulnerabilities; this.projects = projects; this.findings = findings;
+        this.tracking = tracking; this.baseUrl = baseUrl;
     }
 
     @Transactional
@@ -63,7 +65,9 @@ public class OsvAdvisoryService {
                         m -> new ArrayList<>(m.values())));
         List<ScanResultDTO> results = new ArrayList<>();
         Set<Dependency> scannedDependencies = new HashSet<>();
+        long[] lastHeartbeat = {System.nanoTime()};
         for (int start = 0; start < packages.size(); start += MAX_BATCH) {
+            updateHeartbeatIfNeeded(scanId, lastHeartbeat);
             List<PackageRef> batch = packages.subList(start, Math.min(start + MAX_BATCH, packages.size()));
             ArrayNode queries = mapper.createArrayNode();
             for (PackageRef p : batch) {
@@ -83,6 +87,7 @@ public class OsvAdvisoryService {
                 List<ScanResultDTO.ScanVulnerabilityDTO> matches = new ArrayList<>();
                 JsonNode ids = osvResults.path(index).path("vulns");
                 for (JsonNode idNode : ids) {
+                    updateHeartbeatIfNeeded(scanId, lastHeartbeat);
                     String id = idNode.path("id").asText();
                     if (id.isBlank()) continue;
                     JsonNode advisory = getAdvisory(id);
@@ -124,6 +129,14 @@ public class OsvAdvisoryService {
         project.getDependencies().addAll(scannedDependencies);
         projects.save(project);
         return results;
+    }
+
+    private void updateHeartbeatIfNeeded(Long scanId, long[] lastHeartbeat) {
+        long now = System.nanoTime();
+        if (now - lastHeartbeat[0] >= java.time.Duration.ofSeconds(20).toNanos()) {
+            tracking.heartbeat(scanId);
+            lastHeartbeat[0] = now;
+        }
     }
 
     private ArrayNode queryBatch(ArrayNode queries) {

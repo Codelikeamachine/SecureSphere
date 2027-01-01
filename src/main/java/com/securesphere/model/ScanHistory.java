@@ -50,6 +50,16 @@ public class ScanHistory {
     @Column(name = "results_json")
     private String resultsJson;
 
+    @Lob
+    @Column(name = "request_json")
+    private String requestJson;
+
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
+
+    @Column(name = "heartbeat_at")
+    private LocalDateTime heartbeatAt;
+
     @PrePersist
     protected void onCreate() {
         scannedAt = LocalDateTime.now();

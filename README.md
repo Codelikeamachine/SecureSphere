@@ -36,7 +36,7 @@ SecureSphere is a full-stack platform with:
 - Persistence with JPA + Liquibase migrations.
 - Metrics exposure through Spring Actuator and Prometheus.
 
-The working MVP includes organization onboarding, organization-scoped products, member enrollment for registered accounts, product assignments, tenant-checked APIs, asynchronous manifest scans, npm/Maven/pinned-Python dependency discovery, OSV advisory matching, persistent scan history and findings, assignment/status workflows, daily queued rescans of recorded inventory, and NVD CVE search. Repository OAuth, email invitations, comments/evidence, export reports, and SAST/secret/container scanners remain future increments. Advisory coverage depends on OSV data; a scan is not a guarantee that a product is secure.
+The working MVP includes organization onboarding, organization-scoped products, member enrollment for registered accounts, product assignments, tenant-checked APIs, database-backed scan jobs with worker leases, npm/Maven/pinned-Python dependency discovery, OSV advisory matching, persistent scan history and findings, assignment/status workflows, daily queued rescans of recorded inventory, and NVD CVE search. Repository OAuth, email invitations, comments/evidence, export reports, and SAST/secret/container scanners remain future increments. Advisory coverage depends on OSV data; a scan is not a guarantee that a product is secure.
 
 ## Architecture Diagram
 
@@ -148,6 +148,9 @@ Primary backend config: `src/main/resources/application.properties`
 | `NVD_API_KEY` | NVD API key | empty |
 | `OSV_BASE_URL` | OSV API endpoint | `https://api.osv.dev/v1` |
 | `DAILY_SCAN_CRON` | Daily scan time in UTC | `0 0 2 * * *` |
+| `SCAN_POLL_DELAY_MS` | Database scan queue poll interval | `1000` |
+| `SCAN_RECOVERY_DELAY_MS` | Expired scan lease recovery interval | `30000` |
+| `SCAN_WORKER_LEASE_SECONDS` | Time before a silent worker's job is requeued | `900` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated web origins | local Vite origins |
 
 Set a private random `JWT_SECRET` for persistent local sessions. The production profile refuses to start without it and enables secure refresh cookies.

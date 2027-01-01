@@ -16,6 +16,9 @@ import com.securesphere.repository.OrganizationMembershipRepository;
 import com.securesphere.repository.OrganizationRepository;
 import com.securesphere.repository.ProjectRepository;
 import com.securesphere.repository.DependencyRepository;
+import com.securesphere.repository.ScanHistoryRepository;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -47,6 +51,12 @@ class ProjectTenantIsolationTest {
 
     @Autowired
     private DependencyRepository dependencyRepository;
+
+    @Autowired
+    private ScanHistoryRepository scanHistoryRepository;
+
+    @Autowired
+    private VulnerabilityTrackingService trackingService;
 
     @Test
     void productAccessIsLimitedToOrganizationMembershipAndRole() {
@@ -98,6 +108,31 @@ class ProjectTenantIsolationTest {
         assertEquals(2, inventory.size());
         assertEquals("org.example:core", inventory.get(0).getArtifactId());
         assertEquals("api", inventory.get(1).getArtifactId());
+    }
+
+    @Test
+    void scanJobsPersistInputAndRecoverAfterWorkerLeaseExpires() {
+        Organization organization = saveOrganization("Queue Workspace");
+        AppUser owner = saveUser("queue-owner");
+        addMembership(owner, organization, MembershipRole.OWNER);
+        var product = projectService.createProject(owner, ProjectRequest.builder()
+                .organizationId(organization.getId()).name("Queue Product").build());
+        var input = DependencyInputDTO.builder().groupId("npm").artifactId("left-pad").version("1.3.0").build();
+
+        var queued = trackingService.queueScan(owner, product.getId(), List.of(input));
+        var claimed = trackingService.claimNextScan().orElseThrow();
+        assertEquals(queued.getId(), claimed.scanId());
+        assertEquals("left-pad", claimed.dependencies().get(0).getArtifactId());
+        assertEquals("RUNNING", scanHistoryRepository.findById(queued.getId()).orElseThrow().getStatus());
+        assertTrue(trackingService.claimNextScan().isEmpty());
+
+        var running = scanHistoryRepository.findById(queued.getId()).orElseThrow();
+        running.setHeartbeatAt(LocalDateTime.now().minusMinutes(2));
+        scanHistoryRepository.save(running);
+        assertEquals(1, trackingService.requeueExpiredScans(60));
+        var recovered = trackingService.claimNextScan().orElseThrow();
+        assertEquals(queued.getId(), recovered.scanId());
+        assertEquals("left-pad", recovered.dependencies().get(0).getArtifactId());
     }
 
     private Organization saveOrganization(String name) {

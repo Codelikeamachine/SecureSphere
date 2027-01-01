@@ -5,7 +5,6 @@ import com.securesphere.exception.ResourceNotFoundException;
 import com.securesphere.model.Project;
 import com.securesphere.repository.OrganizationMembershipRepository;
 import com.securesphere.repository.ProjectRepository;
-import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,16 +15,13 @@ public class ScheduledScanService {
     private final ProjectRepository projects;
     private final OrganizationMembershipRepository memberships;
     private final VulnerabilityTrackingService tracking;
-    private final ScanExecutionService executor;
 
     public ScheduledScanService(ProjectRepository projects,
                                         OrganizationMembershipRepository memberships,
-                                        VulnerabilityTrackingService tracking,
-                                        ScanExecutionService executor) {
+                                        VulnerabilityTrackingService tracking) {
         this.projects = projects;
         this.memberships = memberships;
         this.tracking = tracking;
-        this.executor = executor;
     }
 
     @Transactional(readOnly = true)
@@ -47,13 +43,7 @@ public class ScheduledScanService {
                         .version(dependency.getVersion())
                         .build())
                 .toList();
-        var scan = tracking.queueScan(ownerMembership.getUser(), projectId);
-        try {
-            executor.execute(scan.getId(), projectId, inventory);
-            return true;
-        } catch (TaskRejectedException e) {
-            tracking.failScan(scan.getId(), "Scan queue is full. Scheduled scan will be retried on the next run.");
-            return false;
-        }
+        tracking.queueScan(ownerMembership.getUser(), projectId, inventory);
+        return true;
     }
 }
